@@ -92,8 +92,21 @@ window.addEventListener('message', (event) => {
     case 'loadError':
       showMessage(`Couldn't read this file: ${msg.message}`, true);
       break;
+    case 'command':
+      runCommand(msg.name);
+      break;
   }
 });
+
+function runCommand(name) {
+  switch (name) {
+    case 'toggleDark': toggleDark(); break;
+    case 'zoomIn': zoomBy(1); break;
+    case 'zoomOut': zoomBy(-1); break;
+    case 'fitWidth': setZoom('page-width', centerAnchor()); break;
+    case 'toggleOutline': setSidebar(!document.body.classList.contains('sidebar-open')); break;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Theme

@@ -34,6 +34,82 @@
         "priority": "default"
       }
     ],
+    "commands": [
+      {
+        "command": "pdfDarkViewer.toggleDarkMode",
+        "title": "Toggle Dark Mode",
+        "category": "PDF Viewer",
+        "icon": "$(color-mode)"
+      },
+      {
+        "command": "pdfDarkViewer.zoomIn",
+        "title": "Zoom In",
+        "category": "PDF Viewer"
+      },
+      {
+        "command": "pdfDarkViewer.zoomOut",
+        "title": "Zoom Out",
+        "category": "PDF Viewer"
+      },
+      {
+        "command": "pdfDarkViewer.fitWidth",
+        "title": "Fit Page Width",
+        "category": "PDF Viewer"
+      },
+      {
+        "command": "pdfDarkViewer.toggleOutline",
+        "title": "Toggle Outline",
+        "category": "PDF Viewer"
+      },
+      {
+        "command": "pdfDarkViewer.reload",
+        "title": "Reload PDF",
+        "category": "PDF Viewer"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "pdfDarkViewer.toggleDarkMode",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "pdfDarkViewer.toggleDarkMode",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview"
+        },
+        {
+          "command": "pdfDarkViewer.zoomIn",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview"
+        },
+        {
+          "command": "pdfDarkViewer.zoomOut",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview"
+        },
+        {
+          "command": "pdfDarkViewer.fitWidth",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview"
+        },
+        {
+          "command": "pdfDarkViewer.toggleOutline",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview"
+        },
+        {
+          "command": "pdfDarkViewer.reload",
+          "when": "activeCustomEditorId == pdfDarkViewer.preview"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "pdfDarkViewer.toggleDarkMode",
+        "key": "ctrl+alt+d",
+        "mac": "cmd+alt+d",
+        "when": "activeCustomEditorId == pdfDarkViewer.preview"
+      }
+    ],
     "configuration": {
       "title": "PDF Viewer (Dark Mode)",
       "properties": {

@@ -9,11 +9,19 @@ const RELOAD_DEBOUNCE_MS = 300;
 function activate(context) {
   const provider = new PdfEditorProvider(context.extensionUri);
 
+  const forwardCommand = (name) => () => provider.sendToActive({ type: 'command', name });
+
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, {
       webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true },
       supportsMultipleEditorsPerDocument: true,
     }),
+    vscode.commands.registerCommand('pdfDarkViewer.toggleDarkMode', forwardCommand('toggleDark')),
+    vscode.commands.registerCommand('pdfDarkViewer.zoomIn', forwardCommand('zoomIn')),
+    vscode.commands.registerCommand('pdfDarkViewer.zoomOut', forwardCommand('zoomOut')),
+    vscode.commands.registerCommand('pdfDarkViewer.fitWidth', forwardCommand('fitWidth')),
+    vscode.commands.registerCommand('pdfDarkViewer.toggleOutline', forwardCommand('toggleOutline')),
+    vscode.commands.registerCommand('pdfDarkViewer.reload', () => provider.reloadActive()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration(CONFIG_SECTION)) provider.broadcastConfig();
     }),
@@ -50,6 +58,8 @@ class PdfEditorProvider {
     this.extensionUri = extensionUri;
     /** @type {Set<PdfPreview>} */
     this.previews = new Set();
+    /** @type {PdfPreview | undefined} */
+    this.active = undefined;
   }
 
   openCustomDocument(uri) {
@@ -59,10 +69,24 @@ class PdfEditorProvider {
   resolveCustomEditor(document, panel) {
     const preview = new PdfPreview(this.extensionUri, document.uri, panel);
     this.previews.add(preview);
+    if (panel.active) this.active = preview;
+
+    panel.onDidChangeViewState(() => {
+      if (panel.active) this.active = preview;
+    });
     panel.onDidDispose(() => {
       this.previews.delete(preview);
+      if (this.active === preview) this.active = undefined;
       preview.dispose();
     });
+  }
+
+  sendToActive(message) {
+    this.active?.post(message);
+  }
+
+  reloadActive() {
+    this.active?.sendFile(true);
   }
 
   broadcastConfig() {
