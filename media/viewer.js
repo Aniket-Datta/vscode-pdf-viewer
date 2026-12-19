@@ -253,6 +253,7 @@ async function openDocument(data, isReload) {
   else els.container.focus({ preventScroll: true });
 
   buildOutline(doc, seq);
+  setTimeout(() => loadAllPageSizes(seq), 400);
 }
 
 function buildPages(doc, firstPage) {
@@ -278,6 +279,23 @@ function buildPages(doc, firstPage) {
   }
   els.viewer.replaceChildren(frag);
   els.pageCount.textContent = `/ ${doc.numPages}`;
+}
+
+// Pages start out sized like page 1. Fetch the real sizes in the background
+// so mixed-size documents lay out correctly.
+async function loadAllPageSizes(seq) {
+  for (const p of pages) {
+    if (seq !== loadSeq) return;
+    if (!p.pdfPage) {
+      try {
+        p.pdfPage = await pdfDoc.getPage(p.idx + 1);
+      } catch {
+        continue;
+      }
+      if (seq !== loadSeq) return;
+    }
+    updatePageSize(p);
+  }
 }
 
 function updatePageSize(p) {
