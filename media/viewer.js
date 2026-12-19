@@ -38,6 +38,8 @@ let zoomMode = null; // 'auto' | 'page-width' | 'page-fit' | number
 let currentIdx = 0;
 let loadSeq = 0;
 let rafId = 0;
+let holdRenderUntil = 0;
+let holdTimer = 0;
 let resizeTimer = 0;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -224,6 +226,14 @@ function update() {
   if (best !== currentIdx) {
     currentIdx = best;
     updatePageUi();
+  }
+
+  // While zooming with the wheel, wait until it settles before re-rendering.
+  const now = performance.now();
+  if (now < holdRenderUntil) {
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(scheduleUpdate, holdRenderUntil - now + 10);
+    return;
   }
 
   for (let i = first; i <= last; i++) renderPage(pages[i]);
@@ -432,6 +442,20 @@ new ResizeObserver(() => {
     else scheduleUpdate();
   }, 80);
 }).observe(els.container);
+
+els.container.addEventListener(
+  'wheel',
+  (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !pages.length) return;
+    e.preventDefault();
+    const rect = els.container.getBoundingClientRect();
+    const anchor = captureAnchor(e.clientY - rect.top, e.clientX - rect.left);
+    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    holdRenderUntil = performance.now() + 180;
+    setZoom(clamp(zoom * Math.exp(-delta * 0.002), MIN_ZOOM, MAX_ZOOM), anchor);
+  },
+  { passive: false },
+);
 
 els.prev.addEventListener('click', () => goToPage(currentIdx - 1));
 els.next.addEventListener('click', () => goToPage(currentIdx + 1));
