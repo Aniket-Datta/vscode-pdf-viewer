@@ -40,6 +40,7 @@ const els = {
   pwCancel: $('passwordCancel'),
 };
 const assetUrls = document.body.dataset;
+const saved = vscode.getState() || {};
 
 let config = { theme: 'auto', darkIntensity: 0.9 };
 let themeSetting = 'auto';
@@ -47,14 +48,16 @@ let pdfDoc = null;
 /** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any, text:any}>} */
 let pages = [];
 let zoom = 1;
-let zoomMode = null; // 'auto' | 'page-width' | 'page-fit' | number
+let zoomMode = saved.zoomMode ?? null; // 'auto' | 'page-width' | 'page-fit' | number
 let currentIdx = 0;
 let loadSeq = 0;
 let rafId = 0;
 let holdRenderUntil = 0;
 let holdTimer = 0;
+let saveTimer = 0;
 let toastTimer = 0;
 let resizeTimer = 0;
+let restoreOnLoad = saved.page ? { idx: saved.page - 1, frac: saved.frac ?? 0, y: 0 } : null;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -231,7 +234,8 @@ async function openDocument(data, isReload) {
     return;
   }
 
-  const anchor = isReload && pdfDoc ? captureAnchor() : null;
+  const anchor = isReload && pdfDoc ? captureAnchor() : restoreOnLoad;
+  restoreOnLoad = null;
 
   const oldDoc = pdfDoc;
   for (const p of pages) release(p);
@@ -343,6 +347,7 @@ function update() {
     currentIdx = best;
     updatePageUi();
   }
+  saveStateSoon();
 
   // While zooming with the wheel, wait until it settles before re-rendering.
   const now = performance.now();
@@ -477,6 +482,21 @@ function restoreAnchor(anchor) {
   if (anchor.xFrac !== undefined) c.scrollLeft = anchor.xFrac * c.scrollWidth - anchor.x;
 }
 
+function saveStateSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveState, 250);
+}
+
+function saveState() {
+  const anchor = captureAnchor();
+  vscode.setState({
+    page: (anchor?.idx ?? 0) + 1,
+    frac: anchor?.frac ?? 0,
+    zoomMode,
+    sidebar: document.body.classList.contains('sidebar-open'),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Zoom
 
@@ -519,6 +539,7 @@ function setZoom(mode, anchor) {
   if (anchor) restoreAnchor(anchor);
   else els.container.scrollTop = 0;
   updateZoomUi();
+  saveStateSoon();
   scheduleUpdate();
 }
 
@@ -705,6 +726,7 @@ function outlineList(items, depth) {
 function setSidebar(open) {
   document.body.classList.toggle('sidebar-open', open);
   els.sidebarToggle.setAttribute('aria-pressed', String(open));
+  saveStateSoon();
 }
 
 // ---------------------------------------------------------------------------
@@ -793,6 +815,7 @@ document.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------------------
 // Start
 
+setSidebar(!!saved.sidebar);
 applyTheme();
 updateZoomUi();
 vscode.postMessage({ type: 'ready' });
