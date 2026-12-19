@@ -53,6 +53,10 @@ body {
   min-width: 0;
 }
 
+.spacer {
+  flex: 1;
+}
+
 button.icon {
   display: inline-flex;
   align-items: center;
@@ -91,18 +95,32 @@ button.icon svg {
 }
 
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
 }
 
-input {
+input,
+select {
   height: 24px;
   font: inherit;
   border-radius: 3px;
+}
+
+input {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, transparent);
+}
+
+select {
+  padding: 0 4px;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+  cursor: pointer;
 }
 
 #pageNumber {
@@ -118,6 +136,10 @@ input {
   white-space: nowrap;
   color: var(--vscode-descriptionForeground);
   font-variant-numeric: tabular-nums;
+}
+
+#zoomSelect {
+  width: 112px;
 }
 
 /* Layout ------------------------------------------------------------------ */

@@ -5,12 +5,14 @@ const vscode = acquireVsCodeApi();
 
 const CSS_UNITS = 96 / 72; // PDF points to CSS pixels, so 100% zoom is real size
 const PAGE_MARGIN = 12;
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8];
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 const MAX_AUTO_ZOOM = 1.25;
 const RENDER_AHEAD = 2; // pages rendered beyond the visible ones
 const KEEP_RENDERED = 8; // pages further than this from the view are freed
 const MAX_CANVAS_PIXELS = 4096 * 4096;
+const NAMED_ZOOMS = ['auto', 'page-width', 'page-fit'];
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -21,6 +23,10 @@ const els = {
   pageCount: $('pageCount'),
   prev: $('prevPage'),
   next: $('nextPage'),
+  zoomIn: $('zoomIn'),
+  zoomOut: $('zoomOut'),
+  zoomSelect: $('zoomSelect'),
+  customZoom: $('customZoomOption'),
 };
 const assetUrls = document.body.dataset;
 
@@ -316,6 +322,11 @@ function captureAnchor(y = 0, x = null) {
   return anchor;
 }
 
+function centerAnchor() {
+  const c = els.container;
+  return captureAnchor(c.clientHeight / 2, c.clientWidth / 2);
+}
+
 function restoreAnchor(anchor) {
   if (!anchor || !pages.length) return;
   const p = pages[clamp(anchor.idx, 0, pages.length - 1)];
@@ -351,7 +362,10 @@ function resolveZoom(mode) {
 function setZoom(mode, anchor) {
   if (anchor === undefined) anchor = captureAnchor();
   zoomMode = mode;
-  if (!pages.length) return;
+  if (!pages.length) {
+    updateZoomUi();
+    return;
+  }
   const next = clamp(resolveZoom(mode), MIN_ZOOM, MAX_ZOOM);
   const changed = Math.abs(next - zoom) > 1e-4;
   zoom = next;
@@ -361,7 +375,32 @@ function setZoom(mode, anchor) {
   }
   if (anchor) restoreAnchor(anchor);
   else els.container.scrollTop = 0;
+  updateZoomUi();
   scheduleUpdate();
+}
+
+function zoomBy(direction, anchor = centerAnchor()) {
+  const next =
+    direction > 0
+      ? ZOOM_STEPS.find((z) => z > zoom * 1.001) ?? MAX_ZOOM
+      : [...ZOOM_STEPS].reverse().find((z) => z < zoom / 1.001) ?? MIN_ZOOM;
+  setZoom(next, anchor);
+}
+
+function updateZoomUi() {
+  const sel = els.zoomSelect;
+  const pct = `${Math.round(zoom * 100)}%`;
+  sel.title = `Zoom: ${pct}`;
+  let value = zoomMode === null ? 'auto' : typeof zoomMode === 'string' ? zoomMode : null;
+  if (value === null) {
+    const match = [...sel.options].find((o) => o !== els.customZoom && Number(o.value) === zoomMode);
+    value = match ? match.value : 'custom';
+  }
+  els.customZoom.textContent = pct;
+  els.customZoom.hidden = value !== 'custom';
+  sel.value = value;
+  els.zoomOut.disabled = zoom <= MIN_ZOOM + 1e-3;
+  els.zoomIn.disabled = zoom >= MAX_ZOOM - 1e-3;
 }
 
 // ---------------------------------------------------------------------------
@@ -396,6 +435,15 @@ new ResizeObserver(() => {
 
 els.prev.addEventListener('click', () => goToPage(currentIdx - 1));
 els.next.addEventListener('click', () => goToPage(currentIdx + 1));
+els.zoomIn.addEventListener('click', () => zoomBy(1));
+els.zoomOut.addEventListener('click', () => zoomBy(-1));
+
+els.zoomSelect.addEventListener('change', () => {
+  const value = els.zoomSelect.value;
+  if (value === 'custom') return;
+  if (value === 'page-fit') setZoom(value, { idx: currentIdx, frac: 0, y: PAGE_MARGIN / 2 });
+  else setZoom(NAMED_ZOOMS.includes(value) ? value : Number(value), centerAnchor());
+});
 
 els.pageInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
@@ -417,4 +465,5 @@ els.pageInput.addEventListener('blur', () => {
 // ---------------------------------------------------------------------------
 // Start
 
+updateZoomUi();
 vscode.postMessage({ type: 'ready' });

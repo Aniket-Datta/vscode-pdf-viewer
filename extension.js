@@ -94,6 +94,8 @@ const icon = (paths) =>
 const ICONS = {
   up: icon('<path d="M6 15l6-6 6 6"/>'),
   down: icon('<path d="M6 9l6 6 6-6"/>'),
+  minus: icon('<path d="M5 12h14"/>'),
+  plus: icon('<path d="M12 5v14M5 12h14"/>'),
 };
 
 /**
@@ -134,6 +136,26 @@ function getHtml(webview, mediaUri) {
       <input id="pageNumber" type="text" inputmode="numeric" value="1" aria-label="Page number" autocomplete="off" spellcheck="false">
       <span id="pageCount">/ –</span>
     </div>
+    <span class="spacer"></span>
+    <div class="group">
+      <button id="zoomOut" class="icon" title="Zoom out" aria-label="Zoom out">${ICONS.minus}</button>
+      <select id="zoomSelect" aria-label="Zoom">
+        <option value="auto">Automatic</option>
+        <option value="page-width">Page width</option>
+        <option value="page-fit">Page fit</option>
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+        <option value="1.25">125%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
+        <option value="3">300%</option>
+        <option value="4">400%</option>
+        <option id="customZoomOption" value="custom" hidden disabled></option>
+      </select>
+      <button id="zoomIn" class="icon" title="Zoom in" aria-label="Zoom in">${ICONS.plus}</button>
+    </div>
+    <span class="spacer"></span>
   </header>
   <div id="main">
     <div id="viewerContainer" tabindex="0"><div id="viewer"></div></div>
