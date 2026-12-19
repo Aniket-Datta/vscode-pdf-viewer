@@ -33,7 +33,7 @@ const els = {
 };
 const assetUrls = document.body.dataset;
 
-let config = { theme: 'auto' };
+let config = { theme: 'auto', darkIntensity: 0.9 };
 let themeSetting = 'auto';
 let pdfDoc = null;
 /** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any}>} */
@@ -89,6 +89,10 @@ window.addEventListener('message', (event) => {
 function applyConfig(c) {
   config = { ...config, ...c };
   themeSetting = THEMES.includes(config.theme) ? config.theme : 'auto';
+  const intensity = clamp(Number(config.darkIntensity) || 0.9, 0.5, 1);
+  const bg = Math.round(255 * (1 - intensity));
+  document.body.style.setProperty('--dark-intensity', String(intensity));
+  document.body.style.setProperty('--dark-page-bg', `rgb(${bg}, ${bg}, ${bg})`);
   applyTheme();
 }
 

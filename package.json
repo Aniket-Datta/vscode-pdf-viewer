@@ -53,6 +53,13 @@
           ],
           "default": "auto",
           "description": "How PDF pages are colored. The toolbar buttons change this setting."
+        },
+        "pdfDarkViewer.darkIntensity": {
+          "type": "number",
+          "default": 0.9,
+          "minimum": 0.5,
+          "maximum": 1,
+          "description": "How strongly dark mode inverts pages. 1 gives pure black pages; lower values are softer."
         }
       }
     }

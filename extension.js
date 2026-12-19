@@ -25,6 +25,7 @@ function readConfig() {
   const c = vscode.workspace.getConfiguration(CONFIG_SECTION);
   return {
     theme: c.get('theme', 'auto'),
+    darkIntensity: c.get('darkIntensity', 0.9),
   };
 }
 
