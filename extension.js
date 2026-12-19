@@ -93,7 +93,7 @@ class PdfPreview {
         await this.sendFile();
         break;
       case 'setTheme':
-        if (['auto', 'dark', 'light'].includes(message.theme)) {
+        if (['auto', 'dark', 'light', 'sepia'].includes(message.theme)) {
           await updateSetting('theme', message.theme);
         }
         break;
@@ -198,6 +198,12 @@ function getHtml(webview, mediaUri) {
     <span class="spacer"></span>
     <div class="group">
       <button id="darkToggle" class="icon" title="Dark mode" aria-label="Dark mode" aria-pressed="false">${ICONS.moon}</button>
+      <select id="themeSelect" aria-label="Page colors" title="Page colors">
+        <option value="auto">Auto</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+        <option value="sepia">Sepia</option>
+      </select>
     </div>
   </header>
   <div id="main">

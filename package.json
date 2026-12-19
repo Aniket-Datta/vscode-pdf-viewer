@@ -42,15 +42,17 @@
           "enum": [
             "auto",
             "dark",
-            "light"
+            "light",
+            "sepia"
           ],
           "enumDescriptions": [
             "Dark pages with a dark VS Code theme, normal pages with a light one.",
             "Always show pages in dark mode (colors inverted, hues kept).",
-            "Always show pages as they are."
+            "Always show pages as they are.",
+            "Warm, low-glare paper tone."
           ],
           "default": "auto",
-          "description": "How PDF pages are colored. The toolbar button changes this setting."
+          "description": "How PDF pages are colored. The toolbar buttons change this setting."
         }
       }
     }

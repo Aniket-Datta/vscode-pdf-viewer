@@ -201,6 +201,16 @@ body[data-pdf-theme='dark'] .page canvas {
   filter: invert(var(--dark-intensity)) hue-rotate(180deg);
 }
 
+/* Sepia: multiply the page with a warm paper tone. */
+body[data-pdf-theme='sepia'] .page {
+  background: #f4ecd8;
+}
+
+body[data-pdf-theme='sepia'] .page canvas {
+  mix-blend-mode: multiply;
+  filter: contrast(0.92);
+}
+
 /* Messages ---------------------------------------------------------------- */
 
 #message {

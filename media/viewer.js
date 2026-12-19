@@ -13,7 +13,7 @@ const RENDER_AHEAD = 2; // pages rendered beyond the visible ones
 const KEEP_RENDERED = 8; // pages further than this from the view are freed
 const MAX_CANVAS_PIXELS = 4096 * 4096;
 const NAMED_ZOOMS = ['auto', 'page-width', 'page-fit'];
-const THEMES = ['auto', 'dark', 'light'];
+const THEMES = ['auto', 'dark', 'light', 'sepia'];
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -29,6 +29,7 @@ const els = {
   zoomSelect: $('zoomSelect'),
   customZoom: $('customZoomOption'),
   darkToggle: $('darkToggle'),
+  themeSelect: $('themeSelect'),
 };
 const assetUrls = document.body.dataset;
 
@@ -104,6 +105,8 @@ function effectiveTheme() {
 function applyTheme() {
   const theme = effectiveTheme();
   document.body.dataset.pdfTheme = theme;
+  els.themeSelect.value = themeSetting;
+  els.themeSelect.title = themeSetting === 'auto' ? `Page colors: Auto (${theme}, follows VS Code)` : 'Page colors';
   const dark = theme === 'dark';
   els.darkToggle.setAttribute('aria-pressed', String(dark));
   els.darkToggle.title = dark ? 'Turn dark mode off' : 'Turn dark mode on';
@@ -509,6 +512,7 @@ els.next.addEventListener('click', () => goToPage(currentIdx + 1));
 els.zoomIn.addEventListener('click', () => zoomBy(1));
 els.zoomOut.addEventListener('click', () => zoomBy(-1));
 els.darkToggle.addEventListener('click', toggleDark);
+els.themeSelect.addEventListener('change', () => setThemeSetting(els.themeSelect.value));
 
 els.zoomSelect.addEventListener('change', () => {
   const value = els.zoomSelect.value;
