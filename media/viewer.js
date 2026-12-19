@@ -42,7 +42,7 @@ const els = {
 const assetUrls = document.body.dataset;
 const saved = vscode.getState() || {};
 
-let config = { theme: 'auto', darkIntensity: 0.9 };
+let config = { theme: 'auto', darkIntensity: 0.9, defaultZoom: 'auto' };
 let themeSetting = 'auto';
 let pdfDoc = null;
 /** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any, text:any}>} */
@@ -245,7 +245,7 @@ async function openDocument(data, isReload) {
   hideMessage();
 
   currentIdx = clamp(anchor?.idx ?? 0, 0, pages.length - 1);
-  if (zoomMode === null) zoomMode = 'auto';
+  if (zoomMode === null) zoomMode = parseZoom(config.defaultZoom);
   setZoom(zoomMode, anchor);
   updatePageUi();
 
@@ -254,6 +254,12 @@ async function openDocument(data, isReload) {
 
   buildOutline(doc, seq);
   setTimeout(() => loadAllPageSizes(seq), 400);
+}
+
+function parseZoom(value) {
+  if (NAMED_ZOOMS.includes(value)) return value;
+  const pct = parseFloat(value);
+  return pct > 0 ? clamp(pct / 100, MIN_ZOOM, MAX_ZOOM) : 'auto';
 }
 
 function buildPages(doc, firstPage) {

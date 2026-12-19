@@ -27,6 +27,7 @@ function readConfig() {
   return {
     theme: c.get('theme', 'auto'),
     darkIntensity: c.get('darkIntensity', 0.9),
+    defaultZoom: c.get('defaultZoom', 'auto'),
     autoReload: c.get('autoReload', true),
   };
 }

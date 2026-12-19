@@ -61,6 +61,33 @@
           "maximum": 1,
           "description": "How strongly dark mode inverts pages. 1 gives pure black pages; lower values are softer."
         },
+        "pdfDarkViewer.defaultZoom": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "page-width",
+            "page-fit",
+            "50",
+            "75",
+            "100",
+            "125",
+            "150",
+            "200"
+          ],
+          "enumDescriptions": [
+            "Fit the page width, up to 125%.",
+            "Fit the page width.",
+            "Fit the whole page in the window.",
+            "50%",
+            "75%",
+            "100%",
+            "125%",
+            "150%",
+            "200%"
+          ],
+          "default": "auto",
+          "description": "Zoom used when a PDF is first opened."
+        },
         "pdfDarkViewer.autoReload": {
           "type": "boolean",
           "default": true,
