@@ -1,0 +1,374 @@
+// PDF viewer that runs inside the VS Code webview. Rendering is done by pdf.js.
+import * as pdfjsLib from './pdfjs/pdf.min.mjs';
+
+const vscode = acquireVsCodeApi();
+
+const CSS_UNITS = 96 / 72; // PDF points to CSS pixels, so 100% zoom is real size
+const PAGE_MARGIN = 12;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 8;
+const MAX_AUTO_ZOOM = 1.25;
+const RENDER_AHEAD = 2; // pages rendered beyond the visible ones
+const KEEP_RENDERED = 8; // pages further than this from the view are freed
+const MAX_CANVAS_PIXELS = 4096 * 4096;
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  container: $('viewerContainer'),
+  viewer: $('viewer'),
+  message: $('message'),
+};
+const assetUrls = document.body.dataset;
+
+let pdfDoc = null;
+/** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any}>} */
+let pages = [];
+let zoom = 1;
+let zoomMode = null; // 'auto' | 'page-width' | 'page-fit' | number
+let currentIdx = 0;
+let loadSeq = 0;
+let rafId = 0;
+let resizeTimer = 0;
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// ---------------------------------------------------------------------------
+// pdf.js worker. Webview resources are cross-origin for workers, so load the
+// worker source ourselves and start it from a blob URL.
+
+const workerReady = (async () => {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = assetUrls.worker;
+  try {
+    const res = await fetch(assetUrls.worker);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = new Blob([await res.text()], { type: 'text/javascript' });
+    pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(URL.createObjectURL(blob), { type: 'module' });
+  } catch (err) {
+    console.warn('[pdf-viewer] Worker unavailable, rendering on the main thread:', err);
+  }
+})();
+
+// ---------------------------------------------------------------------------
+// Messages from the extension
+
+window.addEventListener('message', (event) => {
+  const msg = event.data;
+  switch (msg?.type) {
+    case 'load':
+      openDocument(msg.data);
+      break;
+    case 'loadError':
+      showMessage(`Couldn't read this file: ${msg.message}`, true);
+      break;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Status messages
+
+function showMessage(text, isError = false) {
+  els.message.textContent = text;
+  els.message.classList.toggle('error', isError);
+  els.message.hidden = false;
+}
+
+function hideMessage() {
+  els.message.hidden = true;
+}
+
+// ---------------------------------------------------------------------------
+// Loading
+
+async function openDocument(data) {
+  const seq = ++loadSeq;
+  await workerReady;
+  if (seq !== loadSeq) return;
+  showMessage('Loading PDF…');
+
+  const task = pdfjsLib.getDocument({
+    data,
+    cMapUrl: assetUrls.cmaps,
+    cMapPacked: true,
+    standardFontDataUrl: assetUrls.fonts,
+    useWorkerFetch: false,
+    isEvalSupported: false,
+  });
+
+  let doc;
+  let firstPage;
+  try {
+    doc = await task.promise;
+    firstPage = await doc.getPage(1);
+  } catch (err) {
+    doc?.destroy();
+    if (seq !== loadSeq) return;
+    showMessage(`Couldn't open this PDF: ${err?.message ?? err}`, true);
+    return;
+  }
+  if (seq !== loadSeq) {
+    doc.destroy();
+    return;
+  }
+
+  const oldDoc = pdfDoc;
+  for (const p of pages) release(p);
+  pdfDoc = doc;
+  buildPages(doc, firstPage);
+  oldDoc?.destroy();
+  hideMessage();
+
+  currentIdx = 0;
+  if (zoomMode === null) zoomMode = 'auto';
+  setZoom(zoomMode, null);
+  els.container.focus({ preventScroll: true });
+}
+
+function buildPages(doc, firstPage) {
+  const vp = firstPage.getViewport({ scale: 1 });
+  const frag = document.createDocumentFragment();
+  pages = [];
+  for (let i = 0; i < doc.numPages; i++) {
+    const div = document.createElement('div');
+    div.className = 'page';
+    div.dataset.pageNumber = String(i + 1);
+    frag.append(div);
+    pages.push({
+      idx: i,
+      div,
+      w: vp.width,
+      h: vp.height,
+      pdfPage: i === 0 ? firstPage : null,
+      state: 'empty', // empty | rendering | rendered | stale | error
+      gen: 0,
+      task: null,
+    });
+  }
+  els.viewer.replaceChildren(frag);
+}
+
+function updatePageSize(p) {
+  const vp = p.pdfPage.getViewport({ scale: 1 });
+  if (Math.abs(vp.width - p.w) < 0.5 && Math.abs(vp.height - p.h) < 0.5) return;
+  const anchor = captureAnchor();
+  p.w = vp.width;
+  p.h = vp.height;
+  sizePage(p);
+  restoreAnchor(anchor);
+}
+
+function sizePage(p) {
+  const s = zoom * CSS_UNITS;
+  p.div.style.width = `${Math.round(p.w * s)}px`;
+  p.div.style.height = `${Math.round(p.h * s)}px`;
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+
+function scheduleUpdate() {
+  if (!rafId) rafId = requestAnimationFrame(update);
+}
+
+/** Index of the first page whose bottom edge (plus gap) is below y. */
+function pageIndexAt(y) {
+  let lo = 0;
+  let hi = pages.length - 1;
+  let ans = pages.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const d = pages[mid].div;
+    if (d.offsetTop + d.offsetHeight + PAGE_MARGIN > y) {
+      ans = mid;
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return ans;
+}
+
+function update() {
+  rafId = 0;
+  if (!pages.length || !pdfDoc) return;
+  const c = els.container;
+  const top = c.scrollTop;
+  const bottom = top + c.clientHeight;
+
+  const first = pageIndexAt(top);
+  let last = first;
+  let best = first;
+  let bestVisible = -Infinity;
+  for (let i = first; i < pages.length; i++) {
+    const d = pages[i].div;
+    const t = d.offsetTop;
+    if (t >= bottom && i > first) break;
+    last = i;
+    const visible = Math.min(t + d.offsetHeight, bottom) - Math.max(t, top);
+    if (visible > bestVisible + 0.5) {
+      bestVisible = visible;
+      best = i;
+    }
+  }
+  currentIdx = best;
+
+  for (let i = first; i <= last; i++) renderPage(pages[i]);
+  for (let k = 1; k <= RENDER_AHEAD; k++) {
+    renderPage(pages[last + k]);
+    renderPage(pages[first - k]);
+  }
+  const keepFrom = first - KEEP_RENDERED;
+  const keepTo = last + KEEP_RENDERED;
+  for (const p of pages) {
+    if (p.state !== 'empty' && (p.idx < keepFrom || p.idx > keepTo)) release(p);
+  }
+}
+
+async function renderPage(p) {
+  if (!p || !pdfDoc || p.state === 'rendering' || p.state === 'rendered') return;
+  const gen = ++p.gen;
+  p.state = 'rendering';
+  try {
+    if (!p.pdfPage) p.pdfPage = await pdfDoc.getPage(p.idx + 1);
+    if (gen !== p.gen) return;
+    updatePageSize(p);
+
+    const page = p.pdfPage;
+    const viewport = page.getViewport({ scale: zoom * CSS_UNITS });
+    let ratio = window.devicePixelRatio || 1;
+    const area = viewport.width * viewport.height;
+    if (area * ratio * ratio > MAX_CANVAS_PIXELS) ratio = Math.sqrt(MAX_CANVAS_PIXELS / area);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width * ratio));
+    canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
+    p.task = page.render({
+      canvasContext: canvas.getContext('2d', { alpha: false }),
+      viewport,
+      transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+      annotationMode: pdfjsLib.AnnotationMode.ENABLE,
+    });
+    await p.task.promise;
+    p.task = null;
+    if (gen !== p.gen) {
+      freeCanvas(canvas);
+      return;
+    }
+
+    freeCanvas(p.div.querySelector('canvas'));
+    p.div.replaceChildren(canvas);
+    p.state = 'rendered';
+  } catch (err) {
+    if (gen !== p.gen || err?.name === 'RenderingCancelledException') return;
+    console.error(`[pdf-viewer] Failed to render page ${p.idx + 1}:`, err);
+    p.state = 'error';
+  }
+}
+
+/** Mark a page for re-rendering at the new zoom, keeping the old image until then. */
+function invalidate(p) {
+  if (p.state === 'empty') return;
+  p.gen++;
+  p.task?.cancel();
+  p.task = null;
+  p.state = p.div.querySelector('canvas') ? 'stale' : 'empty';
+}
+
+/** Free a page's canvas. */
+function release(p) {
+  p.gen++;
+  p.task?.cancel();
+  p.task = null;
+  freeCanvas(p.div.querySelector('canvas'));
+  p.div.replaceChildren();
+  p.state = 'empty';
+}
+
+function freeCanvas(canvas) {
+  if (canvas) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Scroll position anchors, so zooming keeps your place
+
+function captureAnchor(y = 0, x = null) {
+  if (!pages.length) return null;
+  const c = els.container;
+  const target = c.scrollTop + y;
+  const idx = pageIndexAt(target);
+  const d = pages[idx].div;
+  const anchor = { idx, frac: (target - d.offsetTop) / Math.max(1, d.offsetHeight), y };
+  if (x !== null) {
+    anchor.x = x;
+    anchor.xFrac = (c.scrollLeft + x) / Math.max(1, c.scrollWidth);
+  }
+  return anchor;
+}
+
+function restoreAnchor(anchor) {
+  if (!anchor || !pages.length) return;
+  const p = pages[clamp(anchor.idx, 0, pages.length - 1)];
+  const c = els.container;
+  c.scrollTop = p.div.offsetTop + anchor.frac * p.div.offsetHeight - anchor.y;
+  if (anchor.xFrac !== undefined) c.scrollLeft = anchor.xFrac * c.scrollWidth - anchor.x;
+}
+
+// ---------------------------------------------------------------------------
+// Zoom
+
+function resolveZoom(mode) {
+  if (typeof mode === 'number') return mode;
+  const ref = pages[clamp(currentIdx, 0, pages.length - 1)];
+  const c = els.container;
+  const viewerStyle = getComputedStyle(els.viewer);
+  const padX = parseFloat(viewerStyle.paddingLeft) + parseFloat(viewerStyle.paddingRight);
+  const widthZoom = (c.clientWidth - padX) / (ref.w * CSS_UNITS);
+  const heightZoom = (c.clientHeight - 2 * PAGE_MARGIN) / (ref.h * CSS_UNITS);
+  switch (mode) {
+    case 'page-width':
+      return widthZoom;
+    case 'page-fit':
+      return Math.min(widthZoom, heightZoom);
+    default: {
+      const landscape = ref.w > ref.h;
+      return Math.min(MAX_AUTO_ZOOM, landscape ? Math.min(widthZoom, heightZoom) : widthZoom);
+    }
+  }
+}
+
+/** anchor: undefined keeps the top of the view in place; null scrolls to the start. */
+function setZoom(mode, anchor) {
+  if (anchor === undefined) anchor = captureAnchor();
+  zoomMode = mode;
+  if (!pages.length) return;
+  const next = clamp(resolveZoom(mode), MIN_ZOOM, MAX_ZOOM);
+  const changed = Math.abs(next - zoom) > 1e-4;
+  zoom = next;
+  for (const p of pages) {
+    sizePage(p);
+    if (changed) invalidate(p);
+  }
+  if (anchor) restoreAnchor(anchor);
+  else els.container.scrollTop = 0;
+  scheduleUpdate();
+}
+
+// ---------------------------------------------------------------------------
+// UI wiring
+
+els.container.addEventListener('scroll', scheduleUpdate, { passive: true });
+
+new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (typeof zoomMode === 'string') setZoom(zoomMode);
+    else scheduleUpdate();
+  }, 80);
+}).observe(els.container);
+
+// ---------------------------------------------------------------------------
+// Start
+
+vscode.postMessage({ type: 'ready' });
