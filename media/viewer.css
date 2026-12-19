@@ -409,3 +409,24 @@ li.collapsed > .outline-row .twisty::before {
 #message.error {
   color: var(--vscode-errorForeground, #f14c4c);
 }
+
+#toast {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  color: var(--vscode-notifications-foreground, var(--vscode-foreground));
+  background: var(--vscode-notifications-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-notifications-border, var(--vscode-widget-border, transparent));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.15s, transform 0.15s;
+  pointer-events: none;
+}
+
+#toast.show {
+  opacity: 1;
+  transform: none;
+}

@@ -20,6 +20,7 @@ const els = {
   container: $('viewerContainer'),
   viewer: $('viewer'),
   message: $('message'),
+  toast: $('toast'),
   pageInput: $('pageNumber'),
   pageCount: $('pageCount'),
   prev: $('prevPage'),
@@ -47,6 +48,7 @@ let loadSeq = 0;
 let rafId = 0;
 let holdRenderUntil = 0;
 let holdTimer = 0;
+let toastTimer = 0;
 let resizeTimer = 0;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -77,7 +79,7 @@ window.addEventListener('message', (event) => {
       applyConfig(msg.config);
       break;
     case 'load':
-      openDocument(msg.data);
+      openDocument(msg.data, !!msg.reload);
       break;
     case 'loadError':
       showMessage(`Couldn't read this file: ${msg.message}`, true);
@@ -144,14 +146,21 @@ function hideMessage() {
   els.message.hidden = true;
 }
 
+function showToast(text) {
+  els.toast.textContent = text;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1800);
+}
+
 // ---------------------------------------------------------------------------
 // Loading
 
-async function openDocument(data) {
+async function openDocument(data, isReload) {
   const seq = ++loadSeq;
   await workerReady;
   if (seq !== loadSeq) return;
-  showMessage('Loading PDF…');
+  if (!isReload || !pdfDoc) showMessage('Loading PDF…');
 
   const task = pdfjsLib.getDocument({
     data,
@@ -170,13 +179,19 @@ async function openDocument(data) {
   } catch (err) {
     doc?.destroy();
     if (seq !== loadSeq) return;
-    showMessage(`Couldn't open this PDF: ${err?.message ?? err}`, true);
+    if (isReload && pdfDoc) {
+      showToast('Reload failed, showing the previous version');
+    } else {
+      showMessage(`Couldn't open this PDF: ${err?.message ?? err}`, true);
+    }
     return;
   }
   if (seq !== loadSeq) {
     doc.destroy();
     return;
   }
+
+  const anchor = isReload && pdfDoc ? captureAnchor() : null;
 
   const oldDoc = pdfDoc;
   for (const p of pages) release(p);
@@ -185,11 +200,13 @@ async function openDocument(data) {
   oldDoc?.destroy();
   hideMessage();
 
-  currentIdx = 0;
+  currentIdx = clamp(anchor?.idx ?? 0, 0, pages.length - 1);
   if (zoomMode === null) zoomMode = 'auto';
-  setZoom(zoomMode, null);
+  setZoom(zoomMode, anchor);
   updatePageUi();
-  els.container.focus({ preventScroll: true });
+
+  if (isReload) showToast('Reloaded');
+  else els.container.focus({ preventScroll: true });
 
   buildOutline(doc, seq);
 }
@@ -391,7 +408,7 @@ function freeCanvas(canvas) {
 }
 
 // ---------------------------------------------------------------------------
-// Scroll position anchors, so zooming keeps your place
+// Scroll position anchors, so zooming and reloading keep your place
 
 function captureAnchor(y = 0, x = null) {
   if (!pages.length) return null;

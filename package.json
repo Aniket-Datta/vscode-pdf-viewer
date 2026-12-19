@@ -60,6 +60,11 @@
           "minimum": 0.5,
           "maximum": 1,
           "description": "How strongly dark mode inverts pages. 1 gives pure black pages; lower values are softer."
+        },
+        "pdfDarkViewer.autoReload": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reload the PDF when the file changes on disk, keeping your place."
         }
       }
     }

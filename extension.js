@@ -3,6 +3,7 @@ const vscode = require('vscode');
 
 const VIEW_TYPE = 'pdfDarkViewer.preview';
 const CONFIG_SECTION = 'pdfDarkViewer';
+const RELOAD_DEBOUNCE_MS = 300;
 
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
@@ -26,6 +27,7 @@ function readConfig() {
   return {
     theme: c.get('theme', 'auto'),
     darkIntensity: c.get('darkIntensity', 0.9),
+    autoReload: c.get('autoReload', true),
   };
 }
 
@@ -79,19 +81,34 @@ class PdfPreview {
     this.panel = panel;
     /** @type {vscode.Disposable[]} */
     this.disposables = [];
+    this.reloadTimer = undefined;
 
     const mediaUri = vscode.Uri.joinPath(extensionUri, 'media');
     panel.webview.options = { enableScripts: true, localResourceRoots: [mediaUri] };
     panel.webview.html = getHtml(panel.webview, mediaUri);
 
     this.disposables.push(panel.webview.onDidReceiveMessage((m) => this.onMessage(m)));
+    this.watchFile();
+  }
+
+  watchFile() {
+    const folder = vscode.Uri.joinPath(this.uri, '..');
+    // Watch the folder and filter by URI, so file names containing glob characters still work.
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, '*'));
+    const onChange = (changed) => {
+      if (changed.toString() !== this.uri.toString() || !readConfig().autoReload) return;
+      clearTimeout(this.reloadTimer);
+      // Tools such as LaTeX write PDFs in several steps; wait for the writes to settle.
+      this.reloadTimer = setTimeout(() => this.sendFile(true), RELOAD_DEBOUNCE_MS);
+    };
+    this.disposables.push(watcher, watcher.onDidChange(onChange), watcher.onDidCreate(onChange));
   }
 
   async onMessage(message) {
     switch (message?.type) {
       case 'ready':
         this.post({ type: 'config', config: readConfig() });
-        await this.sendFile();
+        await this.sendFile(false);
         break;
       case 'setTheme':
         if (['auto', 'dark', 'light', 'sepia'].includes(message.theme)) {
@@ -104,13 +121,13 @@ class PdfPreview {
     }
   }
 
-  async sendFile() {
+  async sendFile(isReload) {
     try {
       const bytes = await vscode.workspace.fs.readFile(this.uri);
       // Copy into a fresh buffer: Node may hand back a view into a larger shared pool.
-      this.post({ type: 'load', data: new Uint8Array(bytes) });
+      this.post({ type: 'load', data: new Uint8Array(bytes), reload: isReload });
     } catch (err) {
-      this.post({ type: 'loadError', message: err?.message ?? String(err) });
+      if (!isReload) this.post({ type: 'loadError', message: err?.message ?? String(err) });
     }
   }
 
@@ -119,6 +136,7 @@ class PdfPreview {
   }
 
   dispose() {
+    clearTimeout(this.reloadTimer);
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
   }
@@ -230,6 +248,7 @@ function getHtml(webview, mediaUri) {
     <nav id="sidebar" aria-label="Document outline"><div id="outline"></div></nav>
     <div id="viewerContainer" tabindex="0"><div id="viewer"></div></div>
     <div id="message" role="status">Loading PDF…</div>
+    <div id="toast" role="status" aria-live="polite"></div>
   </div>
   <script type="module" nonce="${nonce}" src="${asset('viewer.js')}"></script>
 </body>
