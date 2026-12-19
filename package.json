@@ -1,0 +1,44 @@
+{
+  "name": "pdf-dark-viewer",
+  "displayName": "PDF Viewer (Dark Mode)",
+  "description": "Read PDF files inside VS Code, with dark and sepia reading modes, zoom, outline, links, text selection and auto-reload.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "pdf",
+    "viewer",
+    "dark mode",
+    "reader",
+    "preview"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "pdfDarkViewer.preview",
+        "displayName": "PDF Viewer (Dark Mode)",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
+  },
+  "scripts": {
+    "package": "vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "4.10.38"
+  }
+}
