@@ -211,6 +211,28 @@ body[data-pdf-theme='sepia'] .page canvas {
   filter: contrast(0.92);
 }
 
+/* Links */
+.linkLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.linkLayer a {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 2px;
+}
+
+.linkLayer a:hover {
+  background: rgba(0, 120, 212, 0.15);
+}
+
+body[data-pdf-theme='dark'] .linkLayer a:hover {
+  background: rgba(80, 170, 255, 0.18);
+}
+
 /* Text layer (from pdf.js pdf_viewer.css) for selection and find */
 .textLayer {
   position: absolute;

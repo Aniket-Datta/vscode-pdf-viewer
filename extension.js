@@ -98,6 +98,9 @@ class PdfPreview {
           await updateSetting('theme', message.theme);
         }
         break;
+      case 'openLink':
+        await openLink(message.url);
+        break;
     }
   }
 
@@ -118,6 +121,19 @@ class PdfPreview {
   dispose() {
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
+  }
+}
+
+async function openLink(url) {
+  if (typeof url !== 'string') return;
+  let uri;
+  try {
+    uri = vscode.Uri.parse(url, true);
+  } catch {
+    return;
+  }
+  if (['http', 'https', 'mailto'].includes(uri.scheme)) {
+    await vscode.env.openExternal(uri);
   }
 }
 

@@ -336,10 +336,13 @@ async function renderPage(p) {
 
     const textDiv = document.createElement('div');
     textDiv.className = 'textLayer';
+    const linkDiv = document.createElement('div');
+    linkDiv.className = 'linkLayer';
     freeCanvas(p.div.querySelector('canvas'));
-    p.div.replaceChildren(canvas, textDiv);
+    p.div.replaceChildren(canvas, textDiv, linkDiv);
     p.state = 'rendered';
 
+    buildLinks(page, linkDiv);
     p.text = new pdfjsLib.TextLayer({
       textContentSource: page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }),
       container: textDiv,
@@ -497,6 +500,83 @@ function goToPage(idx) {
   els.container.scrollTop = pages[idx].div.offsetTop - PAGE_MARGIN / 2;
   currentIdx = idx;
   updatePageUi();
+}
+
+/** Scroll to a PDF destination: a name, or an explicit [pageRef, {name}, ...args] array. */
+async function goToDest(dest) {
+  if (!pdfDoc) return;
+  try {
+    const explicit = typeof dest === 'string' ? await pdfDoc.getDestination(dest) : dest;
+    if (!Array.isArray(explicit)) return;
+    const ref = explicit[0];
+    let idx = -1;
+    if (ref && typeof ref === 'object') idx = await pdfDoc.getPageIndex(ref);
+    else if (Number.isInteger(ref)) idx = ref;
+    if (idx < 0 || idx >= pages.length) return;
+
+    const p = pages[idx];
+    const kind = explicit[1]?.name;
+    let x = 0;
+    let y = null;
+    if (kind === 'XYZ') [x, y] = [explicit[2] ?? 0, explicit[3]];
+    else if (kind === 'FitH' || kind === 'FitBH') y = explicit[2];
+    else if (kind === 'FitR') [x, y] = [explicit[2], explicit[5]];
+
+    if (y === null || y === undefined) {
+      goToPage(idx);
+      return;
+    }
+    if (!p.pdfPage) p.pdfPage = await pdfDoc.getPage(idx + 1);
+    updatePageSize(p);
+    const vp = p.pdfPage.getViewport({ scale: 1 });
+    const [, vy] = vp.convertToViewportPoint(x ?? 0, y);
+    els.container.scrollTop = p.div.offsetTop + clamp(vy / vp.height, 0, 1) * p.div.offsetHeight - PAGE_MARGIN;
+  } catch (err) {
+    console.warn('[pdf-viewer] Could not follow link:', err);
+  }
+}
+
+async function buildLinks(page, layer) {
+  let annotations;
+  try {
+    annotations = await page.getAnnotations({ intent: 'display' });
+  } catch {
+    return;
+  }
+  const vp = page.getViewport({ scale: 1 });
+  for (const a of annotations) {
+    if (a.subtype !== 'Link') continue;
+    const target = a.url ? { url: a.url } : a.dest ? { dest: a.dest } : a.action ? { action: a.action } : null;
+    if (!target) continue;
+    const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect);
+    const link = document.createElement('a');
+    link.style.left = `${(Math.min(x1, x2) / vp.width) * 100}%`;
+    link.style.top = `${(Math.min(y1, y2) / vp.height) * 100}%`;
+    link.style.width = `${(Math.abs(x2 - x1) / vp.width) * 100}%`;
+    link.style.height = `${(Math.abs(y2 - y1) / vp.height) * 100}%`;
+    link.href = a.url || '#';
+    if (a.url) link.title = a.url;
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      followLink(target);
+    });
+    layer.append(link);
+  }
+}
+
+function followLink(target) {
+  if (target.url) {
+    vscode.postMessage({ type: 'openLink', url: target.url });
+  } else if (target.dest) {
+    goToDest(target.dest);
+  } else {
+    switch (target.action) {
+      case 'NextPage': goToPage(currentIdx + 1); break;
+      case 'PrevPage': goToPage(currentIdx - 1); break;
+      case 'FirstPage': goToPage(0); break;
+      case 'LastPage': goToPage(pages.length - 1); break;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
