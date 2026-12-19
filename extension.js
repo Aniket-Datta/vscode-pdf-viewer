@@ -250,6 +250,16 @@ function getHtml(webview, mediaUri) {
     <div id="message" role="status">Loading PDF…</div>
     <div id="toast" role="status" aria-live="polite"></div>
   </div>
+  <div id="passwordDialog" hidden>
+    <form id="passwordForm">
+      <p id="passwordPrompt"></p>
+      <input id="passwordInput" type="password" autocomplete="off" aria-label="Password">
+      <div class="actions">
+        <button type="button" id="passwordCancel" class="secondary">Cancel</button>
+        <button type="submit">Open</button>
+      </div>
+    </form>
+  </div>
   <script type="module" nonce="${nonce}" src="${asset('viewer.js')}"></script>
 </body>
 </html>`;

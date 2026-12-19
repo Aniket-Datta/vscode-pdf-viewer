@@ -33,6 +33,11 @@ const els = {
   themeSelect: $('themeSelect'),
   sidebarToggle: $('sidebarToggle'),
   outline: $('outline'),
+  pwDialog: $('passwordDialog'),
+  pwForm: $('passwordForm'),
+  pwInput: $('passwordInput'),
+  pwPrompt: $('passwordPrompt'),
+  pwCancel: $('passwordCancel'),
 };
 const assetUrls = document.body.dataset;
 
@@ -153,6 +158,28 @@ function showToast(text) {
   toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1800);
 }
 
+function askPassword(incorrect) {
+  return new Promise((resolve) => {
+    els.pwPrompt.textContent = incorrect
+      ? 'Incorrect password. Try again:'
+      : 'This PDF is password-protected. Enter the password:';
+    els.pwInput.value = '';
+    els.pwDialog.hidden = false;
+    els.pwInput.focus();
+    const finish = (value) => {
+      els.pwDialog.hidden = true;
+      els.pwForm.onsubmit = null;
+      els.pwCancel.onclick = null;
+      resolve(value);
+    };
+    els.pwForm.onsubmit = (e) => {
+      e.preventDefault();
+      finish(els.pwInput.value);
+    };
+    els.pwCancel.onclick = () => finish(null);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Loading
 
@@ -162,6 +189,7 @@ async function openDocument(data, isReload) {
   if (seq !== loadSeq) return;
   if (!isReload || !pdfDoc) showMessage('Loading PDF…');
 
+  let passwordCancelled = false;
   const task = pdfjsLib.getDocument({
     data,
     cMapUrl: assetUrls.cmaps,
@@ -170,6 +198,16 @@ async function openDocument(data, isReload) {
     useWorkerFetch: false,
     isEvalSupported: false,
   });
+  task.onPassword = (updatePassword, reason) => {
+    askPassword(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD).then((pw) => {
+      if (pw === null) {
+        passwordCancelled = true;
+        task.destroy();
+      } else {
+        updatePassword(pw);
+      }
+    });
+  };
 
   let doc;
   let firstPage;
@@ -179,7 +217,9 @@ async function openDocument(data, isReload) {
   } catch (err) {
     doc?.destroy();
     if (seq !== loadSeq) return;
-    if (isReload && pdfDoc) {
+    if (passwordCancelled) {
+      showMessage('This PDF is password-protected.', true);
+    } else if (isReload && pdfDoc) {
       showToast('Reload failed, showing the previous version');
     } else {
       showMessage(`Couldn't open this PDF: ${err?.message ?? err}`, true);
@@ -727,7 +767,7 @@ els.pageInput.addEventListener('blur', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!els.pwDialog.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target;
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
   let handled = true;

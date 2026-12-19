@@ -430,3 +430,63 @@ li.collapsed > .outline-row .twisty::before {
   opacity: 1;
   transform: none;
 }
+
+/* Password dialog --------------------------------------------------------- */
+
+#passwordDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+#passwordForm {
+  width: min(360px, 90vw);
+  padding: 16px;
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-widget-border, transparent);
+  box-shadow: 0 4px 20px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.4));
+}
+
+#passwordForm p {
+  margin: 0 0 10px;
+}
+
+#passwordInput {
+  width: 100%;
+  padding: 0 6px;
+}
+
+#passwordForm .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#passwordForm button {
+  padding: 4px 14px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  font: inherit;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  cursor: pointer;
+}
+
+#passwordForm button:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+#passwordForm button.secondary {
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}
+
+#passwordForm button.secondary:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
