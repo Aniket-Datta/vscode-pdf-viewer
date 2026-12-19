@@ -13,6 +13,7 @@ const RENDER_AHEAD = 2; // pages rendered beyond the visible ones
 const KEEP_RENDERED = 8; // pages further than this from the view are freed
 const MAX_CANVAS_PIXELS = 4096 * 4096;
 const NAMED_ZOOMS = ['auto', 'page-width', 'page-fit'];
+const THEMES = ['auto', 'dark', 'light'];
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -27,9 +28,12 @@ const els = {
   zoomOut: $('zoomOut'),
   zoomSelect: $('zoomSelect'),
   customZoom: $('customZoomOption'),
+  darkToggle: $('darkToggle'),
 };
 const assetUrls = document.body.dataset;
 
+let config = { theme: 'auto' };
+let themeSetting = 'auto';
 let pdfDoc = null;
 /** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any}>} */
 let pages = [];
@@ -66,6 +70,9 @@ const workerReady = (async () => {
 window.addEventListener('message', (event) => {
   const msg = event.data;
   switch (msg?.type) {
+    case 'config':
+      applyConfig(msg.config);
+      break;
     case 'load':
       openDocument(msg.data);
       break;
@@ -74,6 +81,46 @@ window.addEventListener('message', (event) => {
       break;
   }
 });
+
+// ---------------------------------------------------------------------------
+// Theme
+
+function applyConfig(c) {
+  config = { ...config, ...c };
+  themeSetting = THEMES.includes(config.theme) ? config.theme : 'auto';
+  applyTheme();
+}
+
+function vscodeIsLight() {
+  const cl = document.body.classList;
+  return cl.contains('vscode-light') || cl.contains('vscode-high-contrast-light');
+}
+
+function effectiveTheme() {
+  if (themeSetting !== 'auto') return themeSetting;
+  return vscodeIsLight() ? 'light' : 'dark';
+}
+
+function applyTheme() {
+  const theme = effectiveTheme();
+  document.body.dataset.pdfTheme = theme;
+  const dark = theme === 'dark';
+  els.darkToggle.setAttribute('aria-pressed', String(dark));
+  els.darkToggle.title = dark ? 'Turn dark mode off' : 'Turn dark mode on';
+}
+
+function setThemeSetting(theme) {
+  themeSetting = theme;
+  applyTheme();
+  vscode.postMessage({ type: 'setTheme', theme });
+}
+
+function toggleDark() {
+  setThemeSetting(effectiveTheme() === 'dark' ? 'light' : 'dark');
+}
+
+// Follow VS Code theme changes while in "auto".
+new MutationObserver(applyTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 // ---------------------------------------------------------------------------
 // Status messages
@@ -461,6 +508,7 @@ els.prev.addEventListener('click', () => goToPage(currentIdx - 1));
 els.next.addEventListener('click', () => goToPage(currentIdx + 1));
 els.zoomIn.addEventListener('click', () => zoomBy(1));
 els.zoomOut.addEventListener('click', () => zoomBy(-1));
+els.darkToggle.addEventListener('click', toggleDark);
 
 els.zoomSelect.addEventListener('change', () => {
   const value = els.zoomSelect.value;
@@ -489,5 +537,6 @@ els.pageInput.addEventListener('blur', () => {
 // ---------------------------------------------------------------------------
 // Start
 
+applyTheme();
 updateZoomUi();
 vscode.postMessage({ type: 'ready' });

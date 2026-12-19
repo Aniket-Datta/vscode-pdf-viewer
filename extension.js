@@ -2,6 +2,7 @@
 const vscode = require('vscode');
 
 const VIEW_TYPE = 'pdfDarkViewer.preview';
+const CONFIG_SECTION = 'pdfDarkViewer';
 
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
@@ -12,16 +13,39 @@ function activate(context) {
       webviewOptions: { retainContextWhenHidden: true },
       supportsMultipleEditorsPerDocument: true,
     }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration(CONFIG_SECTION)) provider.broadcastConfig();
+    }),
   );
 }
 
 function deactivate() {}
+
+function readConfig() {
+  const c = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  return {
+    theme: c.get('theme', 'auto'),
+  };
+}
+
+/** Writes a setting where it will take effect: the workspace if it is set there, otherwise the user settings. */
+async function updateSetting(key, value) {
+  const c = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  const info = c.inspect(key);
+  const target =
+    info && info.workspaceValue !== undefined
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+  await c.update(key, value, target);
+}
 
 /** @implements {vscode.CustomReadonlyEditorProvider} */
 class PdfEditorProvider {
   /** @param {vscode.Uri} extensionUri */
   constructor(extensionUri) {
     this.extensionUri = extensionUri;
+    /** @type {Set<PdfPreview>} */
+    this.previews = new Set();
   }
 
   openCustomDocument(uri) {
@@ -30,7 +54,16 @@ class PdfEditorProvider {
 
   resolveCustomEditor(document, panel) {
     const preview = new PdfPreview(this.extensionUri, document.uri, panel);
-    panel.onDidDispose(() => preview.dispose());
+    this.previews.add(preview);
+    panel.onDidDispose(() => {
+      this.previews.delete(preview);
+      preview.dispose();
+    });
+  }
+
+  broadcastConfig() {
+    const config = readConfig();
+    for (const preview of this.previews) preview.post({ type: 'config', config });
   }
 }
 
@@ -56,7 +89,13 @@ class PdfPreview {
   async onMessage(message) {
     switch (message?.type) {
       case 'ready':
+        this.post({ type: 'config', config: readConfig() });
         await this.sendFile();
+        break;
+      case 'setTheme':
+        if (['auto', 'dark', 'light'].includes(message.theme)) {
+          await updateSetting('theme', message.theme);
+        }
         break;
     }
   }
@@ -96,6 +135,7 @@ const ICONS = {
   down: icon('<path d="M6 9l6 6 6-6"/>'),
   minus: icon('<path d="M5 12h14"/>'),
   plus: icon('<path d="M12 5v14M5 12h14"/>'),
+  moon: icon('<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/>'),
 };
 
 /**
@@ -156,6 +196,9 @@ function getHtml(webview, mediaUri) {
       <button id="zoomIn" class="icon" title="Zoom in" aria-label="Zoom in">${ICONS.plus}</button>
     </div>
     <span class="spacer"></span>
+    <div class="group">
+      <button id="darkToggle" class="icon" title="Dark mode" aria-label="Dark mode" aria-pressed="false">${ICONS.moon}</button>
+    </div>
   </header>
   <div id="main">
     <div id="viewerContainer" tabindex="0"><div id="viewer"></div></div>

@@ -33,7 +33,27 @@
         ],
         "priority": "default"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "PDF Viewer (Dark Mode)",
+      "properties": {
+        "pdfDarkViewer.theme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "dark",
+            "light"
+          ],
+          "enumDescriptions": [
+            "Dark pages with a dark VS Code theme, normal pages with a light one.",
+            "Always show pages in dark mode (colors inverted, hues kept).",
+            "Always show pages as they are."
+          ],
+          "default": "auto",
+          "description": "How PDF pages are colored. The toolbar button changes this setting."
+        }
+      }
+    }
   },
   "scripts": {
     "postinstall": "node scripts/copy-pdfjs.js",
