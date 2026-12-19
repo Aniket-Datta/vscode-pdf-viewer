@@ -17,6 +17,10 @@ const els = {
   container: $('viewerContainer'),
   viewer: $('viewer'),
   message: $('message'),
+  pageInput: $('pageNumber'),
+  pageCount: $('pageCount'),
+  prev: $('prevPage'),
+  next: $('nextPage'),
 };
 const assetUrls = document.body.dataset;
 
@@ -120,6 +124,7 @@ async function openDocument(data) {
   currentIdx = 0;
   if (zoomMode === null) zoomMode = 'auto';
   setZoom(zoomMode, null);
+  updatePageUi();
   els.container.focus({ preventScroll: true });
 }
 
@@ -144,6 +149,7 @@ function buildPages(doc, firstPage) {
     });
   }
   els.viewer.replaceChildren(frag);
+  els.pageCount.textContent = `/ ${doc.numPages}`;
 }
 
 function updatePageSize(p) {
@@ -209,7 +215,10 @@ function update() {
       best = i;
     }
   }
-  currentIdx = best;
+  if (best !== currentIdx) {
+    currentIdx = best;
+    updatePageUi();
+  }
 
   for (let i = first; i <= last; i++) renderPage(pages[i]);
   for (let k = 1; k <= RENDER_AHEAD; k++) {
@@ -356,6 +365,23 @@ function setZoom(mode, anchor) {
 }
 
 // ---------------------------------------------------------------------------
+// Navigation
+
+function updatePageUi() {
+  if (document.activeElement !== els.pageInput) els.pageInput.value = String(currentIdx + 1);
+  els.prev.disabled = currentIdx <= 0;
+  els.next.disabled = currentIdx >= pages.length - 1;
+}
+
+function goToPage(idx) {
+  if (!pages.length) return;
+  idx = clamp(idx, 0, pages.length - 1);
+  els.container.scrollTop = pages[idx].div.offsetTop - PAGE_MARGIN / 2;
+  currentIdx = idx;
+  updatePageUi();
+}
+
+// ---------------------------------------------------------------------------
 // UI wiring
 
 els.container.addEventListener('scroll', scheduleUpdate, { passive: true });
@@ -367,6 +393,26 @@ new ResizeObserver(() => {
     else scheduleUpdate();
   }, 80);
 }).observe(els.container);
+
+els.prev.addEventListener('click', () => goToPage(currentIdx - 1));
+els.next.addEventListener('click', () => goToPage(currentIdx + 1));
+
+els.pageInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const n = parseInt(els.pageInput.value, 10);
+    // Hand focus back to the pages so keyboard navigation and the page label work right away.
+    els.container.focus({ preventScroll: true });
+    if (Number.isFinite(n)) goToPage(n - 1);
+    else updatePageUi();
+  } else if (e.key === 'Escape') {
+    els.pageInput.value = String(currentIdx + 1);
+    els.container.focus({ preventScroll: true });
+  }
+});
+els.pageInput.addEventListener('focus', () => els.pageInput.select());
+els.pageInput.addEventListener('blur', () => {
+  els.pageInput.value = String(currentIdx + 1);
+});
 
 // ---------------------------------------------------------------------------
 // Start

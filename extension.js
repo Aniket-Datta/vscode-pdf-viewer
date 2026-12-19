@@ -88,6 +88,14 @@ function makeNonce() {
   return out;
 }
 
+const icon = (paths) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+
+const ICONS = {
+  up: icon('<path d="M6 15l6-6 6 6"/>'),
+  down: icon('<path d="M6 9l6 6 6-6"/>'),
+};
+
 /**
  * @param {vscode.Webview} webview
  * @param {vscode.Uri} mediaUri
@@ -119,7 +127,14 @@ function getHtml(webview, mediaUri) {
   data-worker="${asset('pdfjs', 'pdf.worker.min.mjs')}"
   data-cmaps="${asset('pdfjs', 'cmaps')}/"
   data-fonts="${asset('pdfjs', 'standard_fonts')}/">
-
+  <header id="toolbar" role="toolbar" aria-label="PDF toolbar">
+    <div class="group">
+      <button id="prevPage" class="icon" title="Previous page" aria-label="Previous page">${ICONS.up}</button>
+      <button id="nextPage" class="icon" title="Next page" aria-label="Next page">${ICONS.down}</button>
+      <input id="pageNumber" type="text" inputmode="numeric" value="1" aria-label="Page number" autocomplete="off" spellcheck="false">
+      <span id="pageCount">/ –</span>
+    </div>
+  </header>
   <div id="main">
     <div id="viewerContainer" tabindex="0"><div id="viewer"></div></div>
     <div id="message" role="status">Loading PDF…</div>
