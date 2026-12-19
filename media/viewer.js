@@ -36,7 +36,7 @@ const assetUrls = document.body.dataset;
 let config = { theme: 'auto', darkIntensity: 0.9 };
 let themeSetting = 'auto';
 let pdfDoc = null;
-/** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any}>} */
+/** @type {Array<{idx:number, div:HTMLDivElement, w:number, h:number, pdfPage:any, state:string, gen:number, task:any, text:any}>} */
 let pages = [];
 let zoom = 1;
 let zoomMode = null; // 'auto' | 'page-width' | 'page-fit' | number
@@ -208,6 +208,7 @@ function buildPages(doc, firstPage) {
       state: 'empty', // empty | rendering | rendered | stale | error
       gen: 0,
       task: null,
+      text: null,
     });
   }
   els.viewer.replaceChildren(frag);
@@ -333,11 +334,20 @@ async function renderPage(p) {
       return;
     }
 
+    const textDiv = document.createElement('div');
+    textDiv.className = 'textLayer';
     freeCanvas(p.div.querySelector('canvas'));
-    p.div.replaceChildren(canvas);
+    p.div.replaceChildren(canvas, textDiv);
     p.state = 'rendered';
+
+    p.text = new pdfjsLib.TextLayer({
+      textContentSource: page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }),
+      container: textDiv,
+      viewport,
+    });
+    await p.text.render();
   } catch (err) {
-    if (gen !== p.gen || err?.name === 'RenderingCancelledException') return;
+    if (gen !== p.gen || err?.name === 'RenderingCancelledException' || err?.name === 'AbortException') return;
     console.error(`[pdf-viewer] Failed to render page ${p.idx + 1}:`, err);
     p.state = 'error';
   }
@@ -349,14 +359,18 @@ function invalidate(p) {
   p.gen++;
   p.task?.cancel();
   p.task = null;
+  p.text?.cancel();
+  p.text = null;
   p.state = p.div.querySelector('canvas') ? 'stale' : 'empty';
 }
 
-/** Free a page's canvas. */
+/** Free a page's canvas and layers. */
 function release(p) {
   p.gen++;
   p.task?.cancel();
   p.task = null;
+  p.text?.cancel();
+  p.text = null;
   freeCanvas(p.div.querySelector('canvas'));
   p.div.replaceChildren();
   p.state = 'empty';
@@ -433,6 +447,7 @@ function setZoom(mode, anchor) {
   const next = clamp(resolveZoom(mode), MIN_ZOOM, MAX_ZOOM);
   const changed = Math.abs(next - zoom) > 1e-4;
   zoom = next;
+  els.viewer.style.setProperty('--scale-factor', String(zoom * CSS_UNITS));
   for (const p of pages) {
     sizePage(p);
     if (changed) invalidate(p);
