@@ -191,14 +191,14 @@ function getHtml(webview, mediaUri) {
     <div class="group">
       <button id="sidebarToggle" class="icon" title="Outline" aria-label="Toggle outline" aria-pressed="false">${ICONS.sidebar}</button>
       <span class="sep"></span>
-      <button id="prevPage" class="icon" title="Previous page" aria-label="Previous page">${ICONS.up}</button>
-      <button id="nextPage" class="icon" title="Next page" aria-label="Next page">${ICONS.down}</button>
+      <button id="prevPage" class="icon" title="Previous page (P)" aria-label="Previous page">${ICONS.up}</button>
+      <button id="nextPage" class="icon" title="Next page (N)" aria-label="Next page">${ICONS.down}</button>
       <input id="pageNumber" type="text" inputmode="numeric" value="1" aria-label="Page number" autocomplete="off" spellcheck="false">
       <span id="pageCount">/ –</span>
     </div>
     <span class="spacer"></span>
     <div class="group">
-      <button id="zoomOut" class="icon" title="Zoom out" aria-label="Zoom out">${ICONS.minus}</button>
+      <button id="zoomOut" class="icon" title="Zoom out (-)" aria-label="Zoom out">${ICONS.minus}</button>
       <select id="zoomSelect" aria-label="Zoom">
         <option value="auto">Automatic</option>
         <option value="page-width">Page width</option>
@@ -213,11 +213,11 @@ function getHtml(webview, mediaUri) {
         <option value="4">400%</option>
         <option id="customZoomOption" value="custom" hidden disabled></option>
       </select>
-      <button id="zoomIn" class="icon" title="Zoom in" aria-label="Zoom in">${ICONS.plus}</button>
+      <button id="zoomIn" class="icon" title="Zoom in (+)" aria-label="Zoom in">${ICONS.plus}</button>
     </div>
     <span class="spacer"></span>
     <div class="group">
-      <button id="darkToggle" class="icon" title="Dark mode" aria-label="Dark mode" aria-pressed="false">${ICONS.moon}</button>
+      <button id="darkToggle" class="icon" title="Dark mode (D)" aria-label="Dark mode" aria-pressed="false">${ICONS.moon}</button>
       <select id="themeSelect" aria-label="Page colors" title="Page colors">
         <option value="auto">Auto</option>
         <option value="dark">Dark</option>

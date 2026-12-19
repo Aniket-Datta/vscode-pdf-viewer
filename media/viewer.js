@@ -115,7 +115,7 @@ function applyTheme() {
   els.themeSelect.title = themeSetting === 'auto' ? `Page colors: Auto (${theme}, follows VS Code)` : 'Page colors';
   const dark = theme === 'dark';
   els.darkToggle.setAttribute('aria-pressed', String(dark));
-  els.darkToggle.title = dark ? 'Turn dark mode off' : 'Turn dark mode on';
+  els.darkToggle.title = dark ? 'Turn dark mode off (D)' : 'Turn dark mode on (D)';
 }
 
 function setThemeSetting(theme) {
@@ -707,6 +707,30 @@ els.pageInput.addEventListener('keydown', (e) => {
 els.pageInput.addEventListener('focus', () => els.pageInput.select());
 els.pageInput.addEventListener('blur', () => {
   els.pageInput.value = String(currentIdx + 1);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
+  let handled = true;
+  switch (e.key) {
+    case '+':
+    case '=': zoomBy(1); break;
+    case '-':
+    case '_': zoomBy(-1); break;
+    case '0': setZoom('auto', centerAnchor()); break;
+    case 'd':
+    case 'D': toggleDark(); break;
+    case 'n':
+    case 'j': goToPage(currentIdx + 1); break;
+    case 'p':
+    case 'k': goToPage(currentIdx - 1); break;
+    case 'Home': goToPage(0); break;
+    case 'End': goToPage(pages.length - 1); break;
+    default: handled = false;
+  }
+  if (handled) e.preventDefault();
 });
 
 // ---------------------------------------------------------------------------
