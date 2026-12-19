@@ -30,6 +30,8 @@ const els = {
   customZoom: $('customZoomOption'),
   darkToggle: $('darkToggle'),
   themeSelect: $('themeSelect'),
+  sidebarToggle: $('sidebarToggle'),
+  outline: $('outline'),
 };
 const assetUrls = document.body.dataset;
 
@@ -188,6 +190,8 @@ async function openDocument(data) {
   setZoom(zoomMode, null);
   updatePageUi();
   els.container.focus({ preventScroll: true });
+
+  buildOutline(doc, seq);
 }
 
 function buildPages(doc, firstPage) {
@@ -580,6 +584,73 @@ function followLink(target) {
 }
 
 // ---------------------------------------------------------------------------
+// Outline sidebar
+
+async function buildOutline(doc, seq) {
+  let outline = null;
+  try {
+    outline = await doc.getOutline();
+  } catch {
+    // Treat a broken outline as no outline.
+  }
+  if (seq !== loadSeq) return;
+  els.outline.replaceChildren();
+  if (!outline?.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = 'This document has no outline.';
+    els.outline.append(empty);
+    return;
+  }
+  els.outline.append(outlineList(outline, 0));
+}
+
+function outlineList(items, depth) {
+  const ul = document.createElement('ul');
+  for (const item of items) {
+    const li = document.createElement('li');
+    const row = document.createElement('div');
+    row.className = 'outline-row';
+
+    const hasChildren = item.items?.length > 0;
+    const twisty = document.createElement('button');
+    twisty.className = 'twisty';
+    twisty.tabIndex = -1;
+    if (hasChildren) {
+      twisty.setAttribute('aria-label', 'Expand or collapse');
+      twisty.addEventListener('click', () => li.classList.toggle('collapsed'));
+      if (depth >= 1) li.classList.add('collapsed');
+    } else {
+      twisty.classList.add('leaf');
+      twisty.disabled = true;
+    }
+
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = item.title || '(untitled)';
+    link.title = item.title || '';
+    if (item.bold) link.style.fontWeight = '600';
+    if (item.italic) link.style.fontStyle = 'italic';
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (item.dest) goToDest(item.dest);
+      else if (item.url) vscode.postMessage({ type: 'openLink', url: item.url });
+    });
+
+    row.append(twisty, link);
+    li.append(row);
+    if (hasChildren) li.append(outlineList(item.items, depth + 1));
+    ul.append(li);
+  }
+  return ul;
+}
+
+function setSidebar(open) {
+  document.body.classList.toggle('sidebar-open', open);
+  els.sidebarToggle.setAttribute('aria-pressed', String(open));
+}
+
+// ---------------------------------------------------------------------------
 // UI wiring
 
 els.container.addEventListener('scroll', scheduleUpdate, { passive: true });
@@ -612,6 +683,7 @@ els.zoomIn.addEventListener('click', () => zoomBy(1));
 els.zoomOut.addEventListener('click', () => zoomBy(-1));
 els.darkToggle.addEventListener('click', toggleDark);
 els.themeSelect.addEventListener('change', () => setThemeSetting(els.themeSelect.value));
+els.sidebarToggle.addEventListener('click', () => setSidebar(!document.body.classList.contains('sidebar-open')));
 
 els.zoomSelect.addEventListener('change', () => {
   const value = els.zoomSelect.value;

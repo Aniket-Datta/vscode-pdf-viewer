@@ -148,6 +148,7 @@ const icon = (paths) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 
 const ICONS = {
+  sidebar: icon('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>'),
   up: icon('<path d="M6 15l6-6 6 6"/>'),
   down: icon('<path d="M6 9l6 6 6-6"/>'),
   minus: icon('<path d="M5 12h14"/>'),
@@ -188,6 +189,8 @@ function getHtml(webview, mediaUri) {
   data-fonts="${asset('pdfjs', 'standard_fonts')}/">
   <header id="toolbar" role="toolbar" aria-label="PDF toolbar">
     <div class="group">
+      <button id="sidebarToggle" class="icon" title="Outline" aria-label="Toggle outline" aria-pressed="false">${ICONS.sidebar}</button>
+      <span class="sep"></span>
       <button id="prevPage" class="icon" title="Previous page" aria-label="Previous page">${ICONS.up}</button>
       <button id="nextPage" class="icon" title="Next page" aria-label="Next page">${ICONS.down}</button>
       <input id="pageNumber" type="text" inputmode="numeric" value="1" aria-label="Page number" autocomplete="off" spellcheck="false">
@@ -224,6 +227,7 @@ function getHtml(webview, mediaUri) {
     </div>
   </header>
   <div id="main">
+    <nav id="sidebar" aria-label="Document outline"><div id="outline"></div></nav>
     <div id="viewerContainer" tabindex="0"><div id="viewer"></div></div>
     <div id="message" role="status">Loading PDF…</div>
   </div>
