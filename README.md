@@ -46,6 +46,16 @@ The Command Palette has the same actions under **PDF Viewer:**.
 | `pdfDarkViewer.defaultZoom` | `auto` | Zoom used when a PDF is first opened. |
 | `pdfDarkViewer.autoReload` | `true` | Reload the PDF when the file changes on disk. |
 
+## Using it alongside another PDF extension
+
+If another PDF extension is installed, VS Code may open PDFs with that one. To choose this viewer for one file, right-click the editor tab and pick **Reopen Editor With… → PDF Viewer (Dark Mode)**. To make it the default for every PDF, add this to your settings:
+
+```json
+"workbench.editorAssociations": {
+  "*.pdf": "pdfDarkViewer.preview"
+}
+```
+
 ## Building from source
 
 ```bash
