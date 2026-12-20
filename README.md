@@ -61,7 +61,7 @@ If another PDF extension is installed, VS Code may open PDFs with that one. To c
 ```bash
 npm install          # also copies pdf.js into media/pdfjs
 npx @vscode/vsce package
-code --install-extension pdf-dark-viewer-0.1.0.vsix
+code --install-extension pdf-dark-viewer-0.1.1.vsix
 ```
 
 To debug, open this folder in VS Code and press <kbd>F5</kbd>.

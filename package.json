@@ -2,7 +2,7 @@
   "name": "pdf-dark-viewer",
   "displayName": "PDF Viewer (Dark Mode)",
   "description": "Read PDF files inside VS Code, with dark and sepia reading modes, zoom, outline, links, text selection and auto-reload.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "local",
   "author": "Aniket Datta",
   "license": "MIT",
