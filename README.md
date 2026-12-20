@@ -17,8 +17,8 @@ Open PDF files in VS Code and read them in dark mode.
 - **Links.** Internal links jump within the document. Web links open in your browser after VS Code asks you to confirm.
 - **Text selection and find.** Select and copy text, and use Ctrl+F to search the pages near your position.
 - **Auto-reload.** When the file changes on disk, for example after a LaTeX build, the viewer reloads it and keeps your place.
+- **Remembers where you left off.** Close a PDF and open it again, switch tabs, or restart VS Code, and it opens at the same page, position and zoom.
 - **Password-protected PDFs** are supported.
-- Your page and zoom are remembered when you switch tabs or restart VS Code.
 
 ## Usage
 
@@ -45,6 +45,7 @@ The Command Palette has the same actions under **PDF Viewer:**.
 | `pdfDarkViewer.darkIntensity` | `0.9` | How strongly dark mode inverts pages, from `0.5` to `1`. `1` gives pure black pages. |
 | `pdfDarkViewer.defaultZoom` | `auto` | Zoom used when a PDF is first opened. |
 | `pdfDarkViewer.autoReload` | `true` | Reload the PDF when the file changes on disk. |
+| `pdfDarkViewer.rememberPosition` | `true` | Reopen each PDF where you left it (the last 200 PDFs are remembered). |
 
 ## Using it alongside another PDF extension
 
@@ -61,7 +62,7 @@ If another PDF extension is installed, VS Code may open PDFs with that one. To c
 ```bash
 npm install          # also copies pdf.js into media/pdfjs
 npx @vscode/vsce package
-code --install-extension pdf-dark-viewer-0.1.1.vsix
+code --install-extension pdf-dark-viewer-0.1.2.vsix
 ```
 
 To debug, open this folder in VS Code and press <kbd>F5</kbd>.
