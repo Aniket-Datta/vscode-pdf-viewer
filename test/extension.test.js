@@ -170,6 +170,63 @@ test('settings changes are sent to every open viewer', async () => {
   assert.equal(second.posted.filter((m) => m.type === 'config').length, 1);
 });
 
+test('reopens a PDF where it was left, even after a restart', async () => {
+  const first = await open();
+  await first.listeners.message({ type: 'savePosition', position: { page: 42, frac: 0.25, zoomMode: 1.5 } });
+  first.listeners.dispose();
+
+  load({}, globalState); // Same storage, fresh extension: like restarting VS Code.
+  const reopened = await open();
+  await reopened.listeners.message({ type: 'ready' });
+  const loadMsg = reopened.posted.find((m) => m.type === 'load');
+  assert.deepEqual(loadMsg.position, { page: 42, frac: 0.25, zoomMode: 1.5 });
+});
+
+test('a new PDF opens with no remembered position, and reloads never move you', async () => {
+  const panel = await open();
+  await panel.listeners.message({ type: 'ready' });
+  assert.equal(panel.posted.find((m) => m.type === 'load').position, undefined);
+
+  await panel.listeners.message({ type: 'savePosition', position: { page: 3, frac: 0 } });
+  calls.watchers[0].change(Uri.file(PDF_PATH));
+  await sleep(450);
+  const reload = panel.posted.filter((m) => m.type === 'load').at(-1);
+  assert.equal(reload.reload, true);
+  assert.equal(reload.position, undefined);
+});
+
+test('ignores malformed positions and cleans up odd values', async () => {
+  const panel = await open();
+  for (const position of [null, { page: 0 }, { page: 'x' }, { page: 2.5 }]) {
+    await panel.listeners.message({ type: 'savePosition', position });
+  }
+  assert.deepEqual(globalState.data, {});
+
+  await panel.listeners.message({ type: 'savePosition', position: { page: 5, frac: 7, zoomMode: 'huge' } });
+  const saved = Object.values(globalState.data['pdfDarkViewer.positions']);
+  assert.deepEqual(saved, [{ page: 5, frac: 0, zoomMode: undefined }]);
+});
+
+test('remembers at most 200 PDFs, dropping the least recently used', async () => {
+  const panel = await open();
+  await panel.listeners.message({ type: 'savePosition', position: { page: 9, frac: 0 } });
+  const store = globalState.data['pdfDarkViewer.positions'];
+  for (let i = 0; i < 250; i++) store[`file:///other/${i}.pdf`] = { page: 1, frac: 0 };
+  await panel.listeners.message({ type: 'savePosition', position: { page: 10, frac: 0 } });
+
+  const keys = Object.keys(globalState.data['pdfDarkViewer.positions']);
+  assert.equal(keys.length, 200);
+  assert.equal(keys.at(-1), Uri.file(PDF_PATH).toString());
+  assert.ok(!keys.includes('file:///other/0.pdf'));
+});
+
+test('does not remember positions when the setting is off', async () => {
+  load({ settings: { rememberPosition: false } });
+  const panel = await open();
+  await panel.listeners.message({ type: 'savePosition', position: { page: 7, frac: 0 } });
+  assert.deepEqual(globalState.data, {});
+});
+
 test('closing the viewer stops watching the file', async () => {
   const panel = await open();
   panel.listeners.dispose();
