@@ -184,7 +184,8 @@
   "scripts": {
     "postinstall": "node scripts/copy-pdfjs.js",
     "vscode:prepublish": "node scripts/copy-pdfjs.js",
-    "package": "npx @vscode/vsce package"
+    "package": "npx @vscode/vsce package",
+    "test": "node --test test/extension.test.js"
   },
   "devDependencies": {
     "pdfjs-dist": "4.10.38"
