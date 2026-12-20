@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in the viewer does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a PDF
+        2. Turn on dark mode
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Page colors in use
+      options: [Auto, Dark, Light, Sepia]
+  - type: input
+    id: vscode-version
+    attributes:
+      label: VS Code version
+      description: From Help → About.
+      placeholder: "1.95.0"
+    validations:
+      required: true
+  - type: input
+    id: extension-version
+    attributes:
+      label: Extension version
+      placeholder: "0.1.1"
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, macOS 15, Ubuntu 24.04
+  - type: textarea
+    id: pdf
+    attributes:
+      label: About the PDF
+      description: If it only happens with one PDF, say where it comes from or attach it if it is not private.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors
+      description: Run "Developer: Open Webview Developer Tools" and paste any red errors from the Console tab.
+      render: text
