@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- PDFs now reopen where you left off: same page, position on the page and zoom, even after restarting VS Code. Turn this off with `pdfDarkViewer.rememberPosition`.
+
 ## 0.1.1
 
 - Added an extension icon and screenshots.
