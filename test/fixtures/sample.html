@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PDF Viewer (Dark Mode) sample document</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  body { font: 11.5pt/1.55 Georgia, 'Times New Roman', serif; color: #1d1d1f; }
+  h1, h2, h3 { font-family: 'Segoe UI', Arial, sans-serif; color: #12355b; line-height: 1.2; }
+  h1 { font-size: 26pt; margin: 0 0 6pt; }
+  h2 { font-size: 16pt; margin: 22pt 0 6pt; break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 14pt 0 4pt; color: #2a4d7a; break-after: avoid; }
+  .subtitle { font-family: 'Segoe UI', Arial, sans-serif; color: #5b6475; margin: 0 0 18pt; }
+  .note { border-left: 4pt solid #2f80ed; background: #eaf2fe; padding: 8pt 12pt; margin: 12pt 0; }
+  .warn { border-left: 4pt solid #e5484d; background: #fdecec; padding: 8pt 12pt; margin: 12pt 0; }
+  pre { font: 9.5pt/1.45 Consolas, 'Courier New', monospace; background: #f4f5f7; border: 1pt solid #dde1e7; padding: 8pt 10pt; }
+  code { font-family: Consolas, 'Courier New', monospace; font-size: 10pt; }
+  table { border-collapse: collapse; width: 100%; margin: 10pt 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 10pt; }
+  th, td { border: 1pt solid #c9cfd8; padding: 5pt 8pt; text-align: left; }
+  th { background: #12355b; color: #fff; }
+  tr:nth-child(even) td { background: #f3f6fa; }
+  figure { margin: 14pt 0; text-align: center; break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: #5b6475; font-style: italic; }
+  a { color: #1b62d1; }
+  .page-break { break-before: page; }
+</style>
+</head>
+<body>
+<h1>Reading PDFs in the Dark</h1>
+<p class="subtitle">A sample document for PDF Viewer (Dark Mode)</p>
+
+<h2 id="introduction">1. Introduction</h2>
+<p>This document exists to show what the viewer does with ordinary PDF content: headings, paragraphs, tables, code, colored figures and links. Open it in VS Code, then switch between the Auto, Dark, Light and Sepia page colors from the toolbar.</p>
+<p>Long technical documents are often read late in the evening, inside an editor that is already dark. A bright white page in the middle of a dark editor is tiring to look at. Dark mode turns the page dark while keeping the text sharp.</p>
+<div class="note"><strong>Tip.</strong> Press <code>D</code> to toggle dark mode, or <code>Ctrl+Alt+D</code> from anywhere in VS Code while a PDF is open.</div>
+
+<h2 id="how-it-works">2. How dark mode works</h2>
+<p>Each page is drawn to a canvas by pdf.js. Dark mode then applies two filters to that canvas: it inverts the lightness, which turns white paper black and black text white, and it rotates the hue by 180 degrees, which turns the inverted colors back into their original hues.</p>
+<h3>2.1 Why colors survive</h3>
+<p>Inverting alone would turn blue into orange and green into magenta. Rotating the hue afterwards undoes that shift, so a blue chart stays blue and a red warning stays red; only their lightness changes. Compare the chart below in light and dark mode.</p>
+
+<figure>
+<svg width="440" height="200" viewBox="0 0 440 200" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif" font-size="11">
+  <line x1="40" y1="170" x2="420" y2="170" stroke="#9aa3b2"/>
+  <rect x="60"  y="60"  width="44" height="110" fill="#2f80ed"/>
+  <rect x="130" y="90"  width="44" height="80"  fill="#27ae60"/>
+  <rect x="200" y="40"  width="44" height="130" fill="#f2994a"/>
+  <rect x="270" y="110" width="44" height="60"  fill="#e5484d"/>
+  <rect x="340" y="75"  width="44" height="95"  fill="#9b51e0"/>
+  <g fill="#3c4453" text-anchor="middle">
+    <text x="82" y="186">Blue</text><text x="152" y="186">Green</text><text x="222" y="186">Orange</text>
+    <text x="292" y="186">Red</text><text x="362" y="186">Purple</text>
+  </g>
+</svg>
+<figcaption>Figure 1. Five hues that should keep their color in dark mode.</figcaption>
+</figure>
+
+<h3>2.2 Intensity</h3>
+<p>The <code>pdfDarkViewer.darkIntensity</code> setting controls how far the page is inverted. At <code>1</code> the paper becomes pure black; the default of <code>0.9</code> gives a softer dark gray that is easier on the eyes.</p>
+
+<h2 id="settings" class="page-break">3. Settings</h2>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+  <tr><td><code>pdfDarkViewer.theme</code></td><td>auto</td><td>Page colors: auto, dark, light or sepia.</td></tr>
+  <tr><td><code>pdfDarkViewer.darkIntensity</code></td><td>0.9</td><td>How strongly dark mode inverts pages.</td></tr>
+  <tr><td><code>pdfDarkViewer.defaultZoom</code></td><td>auto</td><td>Zoom used when a PDF opens.</td></tr>
+  <tr><td><code>pdfDarkViewer.autoReload</code></td><td>true</td><td>Reload when the file changes on disk.</td></tr>
+</table>
+
+<h3>3.1 Example settings.json</h3>
+<pre>{
+  "pdfDarkViewer.theme": "dark",
+  "pdfDarkViewer.darkIntensity": 0.85,
+  "pdfDarkViewer.defaultZoom": "page-width",
+  "workbench.editorAssociations": {
+    "*.pdf": "pdfDarkViewer.preview"
+  }
+}</pre>
+
+<div class="warn"><strong>Note.</strong> If another PDF extension is installed, choose this viewer with <em>Reopen Editor With…</em> or the <code>workbench.editorAssociations</code> setting shown above.</div>
+
+<h2 id="links">4. Links</h2>
+<p>Links inside a PDF work in the viewer. This one jumps back to the <a href="#introduction">introduction</a>, and this one goes to the <a href="#how-it-works">explanation of dark mode</a>.</p>
+<p>Web links such as <a href="https://code.visualstudio.com/">the Visual Studio Code website</a> open in your browser after VS Code asks you to confirm.</p>
+
+<h2 id="code">5. Code samples</h2>
+<p>Code blocks keep their monospaced layout and stay readable in every page color:</p>
+<pre>def greet(name: str) -&gt; str:
+    """Return a friendly greeting."""
+    return f"Hello, {name}!"
+
+
+for person in ["Ada", "Grace", "Linus"]:
+    print(greet(person))</pre>
+<p>You can select and copy this text, and <code>Ctrl+F</code> finds words on the pages around your position.</p>
+
+<h2 id="summary">6. Summary</h2>
+<p>Dark mode, sepia, zoom, the outline sidebar, links, text selection and auto-reload together make long PDFs comfortable to read without leaving the editor.</p>
+</body>
+</html>
