@@ -4,7 +4,16 @@
   "description": "Read PDF files inside VS Code, with dark and sepia reading modes, zoom, outline, links, text selection and auto-reload.",
   "version": "0.1.0",
   "publisher": "local",
+  "author": "Aniket Datta",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aniket-Datta/vscode-pdf-viewer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Aniket-Datta/vscode-pdf-viewer/issues"
+  },
+  "homepage": "https://github.com/Aniket-Datta/vscode-pdf-viewer#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
