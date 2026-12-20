@@ -87,7 +87,7 @@ window.addEventListener('message', (event) => {
       applyConfig(msg.config);
       break;
     case 'load':
-      openDocument(msg.data, !!msg.reload);
+      openDocument(msg.data, !!msg.reload, msg.position);
       break;
     case 'loadError':
       showMessage(`Couldn't read this file: ${msg.message}`, true);
@@ -199,7 +199,11 @@ function askPassword(incorrect) {
 // ---------------------------------------------------------------------------
 // Loading
 
-async function openDocument(data, isReload) {
+/**
+ * @param {{page:number, frac:number, zoomMode?:string|number}} [lastPosition]
+ *   Where this PDF was left the last time it was closed, if remembered.
+ */
+async function openDocument(data, isReload, lastPosition) {
   const seq = ++loadSeq;
   await workerReady;
   if (seq !== loadSeq) return;
@@ -247,7 +251,17 @@ async function openDocument(data, isReload) {
     return;
   }
 
-  const anchor = isReload && pdfDoc ? captureAnchor() : restoreOnLoad;
+  // Keep your place on reload; otherwise restore this tab's own state, or
+  // else where the PDF was left when it was last closed.
+  let anchor = null;
+  if (isReload && pdfDoc) {
+    anchor = captureAnchor();
+  } else if (restoreOnLoad) {
+    anchor = restoreOnLoad;
+  } else if (lastPosition?.page >= 1) {
+    anchor = { idx: lastPosition.page - 1, frac: clamp(Number(lastPosition.frac) || 0, 0, 1), y: 0 };
+    if (zoomMode === null) zoomMode = savedZoomMode(lastPosition.zoomMode);
+  }
   restoreOnLoad = null;
 
   const oldDoc = pdfDoc;
@@ -267,6 +281,11 @@ async function openDocument(data, isReload) {
 
   buildOutline(doc, seq);
   setTimeout(() => loadAllPageSizes(seq), 400);
+}
+
+function savedZoomMode(value) {
+  if (NAMED_ZOOMS.includes(value)) return value;
+  return typeof value === 'number' && value > 0 ? clamp(value, MIN_ZOOM, MAX_ZOOM) : null;
 }
 
 function parseZoom(value) {
@@ -526,12 +545,19 @@ function saveStateSoon() {
 
 function saveState() {
   const anchor = captureAnchor();
+  const page = (anchor?.idx ?? 0) + 1;
+  const frac = clamp(anchor?.frac ?? 0, 0, 1);
   vscode.setState({
-    page: (anchor?.idx ?? 0) + 1,
-    frac: anchor?.frac ?? 0,
+    page,
+    frac,
     zoomMode,
     sidebar: document.body.classList.contains('sidebar-open'),
   });
+  // Only report a position once a document is showing, so an early save
+  // can't overwrite the remembered place with page 1.
+  if (pdfDoc && pages.length) {
+    vscode.postMessage({ type: 'savePosition', position: { page, frac, zoomMode } });
+  }
 }
 
 // ---------------------------------------------------------------------------

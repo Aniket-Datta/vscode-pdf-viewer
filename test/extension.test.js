@@ -11,18 +11,32 @@ const PDF_BYTES = '%PDF-1.7 test';
 
 let calls;
 let extension;
+let globalState;
 const originalLoad = Module._load;
 
+/** A Memento kept in memory; pass the same one to load() to simulate restarting VS Code. */
+function createMemento() {
+  const data = {};
+  return {
+    data,
+    get: (key, fallback) => (key in data ? structuredClone(data[key]) : fallback),
+    update: async (key, value) => {
+      data[key] = structuredClone(value);
+    },
+  };
+}
+
 /** Loads a fresh copy of extension.js against a new mock and activates it. */
-function load(options = {}) {
+function load(options = {}, memento = createMemento()) {
   const mock = createVscodeMock({ files: { [PDF_PATH]: PDF_BYTES }, ...options });
   calls = mock.calls;
+  globalState = memento;
   Module._load = function (request, ...rest) {
     return request === 'vscode' ? mock.vscode : originalLoad.call(this, request, ...rest);
   };
   delete require.cache[require.resolve(EXTENSION)];
   extension = require(EXTENSION);
-  extension.activate({ extensionUri: Uri.file('/ext'), subscriptions: [] });
+  extension.activate({ extensionUri: Uri.file('/ext'), subscriptions: [], globalState });
 }
 
 /** Opens a PDF in a fake panel and returns the panel. */

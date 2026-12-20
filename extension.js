@@ -4,10 +4,13 @@ const vscode = require('vscode');
 const VIEW_TYPE = 'pdfDarkViewer.preview';
 const CONFIG_SECTION = 'pdfDarkViewer';
 const RELOAD_DEBOUNCE_MS = 300;
+const POSITIONS_KEY = 'pdfDarkViewer.positions';
+const MAX_SAVED_POSITIONS = 200;
+const NAMED_ZOOMS = ['auto', 'page-width', 'page-fit'];
 
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
-  const provider = new PdfEditorProvider(context.extensionUri);
+  const provider = new PdfEditorProvider(context.extensionUri, new PositionStore(context.globalState));
 
   const forwardCommand = (name) => () => provider.sendToActive({ type: 'command', name });
 
@@ -37,7 +40,40 @@ function readConfig() {
     darkIntensity: c.get('darkIntensity', 0.9),
     defaultZoom: c.get('defaultZoom', 'auto'),
     autoReload: c.get('autoReload', true),
+    rememberPosition: c.get('rememberPosition', true),
   };
+}
+
+/** Remembers where each PDF was left (page, place on the page, zoom), across closes and restarts. */
+class PositionStore {
+  /** @param {vscode.Memento} memento */
+  constructor(memento) {
+    this.memento = memento;
+  }
+
+  get(uri) {
+    return this.memento.get(POSITIONS_KEY, {})[uri.toString()];
+  }
+
+  async set(uri, position) {
+    const all = { ...this.memento.get(POSITIONS_KEY, {}) };
+    delete all[uri.toString()];
+    all[uri.toString()] = position; // Re-insert so the most recent entry is last.
+    const keys = Object.keys(all);
+    for (const key of keys.slice(0, Math.max(0, keys.length - MAX_SAVED_POSITIONS))) delete all[key];
+    await this.memento.update(POSITIONS_KEY, all);
+  }
+}
+
+/** Accepts only a well-formed position from the webview. */
+function cleanPosition(p) {
+  if (!p || !Number.isInteger(p.page) || p.page < 1) return undefined;
+  const frac = typeof p.frac === 'number' && p.frac >= 0 && p.frac <= 1 ? p.frac : 0;
+  const zoomMode =
+    NAMED_ZOOMS.includes(p.zoomMode) || (typeof p.zoomMode === 'number' && p.zoomMode > 0 && p.zoomMode <= 10)
+      ? p.zoomMode
+      : undefined;
+  return { page: p.page, frac, zoomMode };
 }
 
 /** Writes a setting where it will take effect: the workspace if it is set there, otherwise the user settings. */
@@ -53,9 +89,13 @@ async function updateSetting(key, value) {
 
 /** @implements {vscode.CustomReadonlyEditorProvider} */
 class PdfEditorProvider {
-  /** @param {vscode.Uri} extensionUri */
-  constructor(extensionUri) {
+  /**
+   * @param {vscode.Uri} extensionUri
+   * @param {PositionStore} positions
+   */
+  constructor(extensionUri, positions) {
     this.extensionUri = extensionUri;
+    this.positions = positions;
     /** @type {Set<PdfPreview>} */
     this.previews = new Set();
     /** @type {PdfPreview | undefined} */
@@ -67,7 +107,7 @@ class PdfEditorProvider {
   }
 
   resolveCustomEditor(document, panel) {
-    const preview = new PdfPreview(this.extensionUri, document.uri, panel);
+    const preview = new PdfPreview(this.extensionUri, document.uri, panel, this.positions);
     this.previews.add(preview);
     if (panel.active) this.active = preview;
 
@@ -100,10 +140,12 @@ class PdfPreview {
    * @param {vscode.Uri} extensionUri
    * @param {vscode.Uri} uri
    * @param {vscode.WebviewPanel} panel
+   * @param {PositionStore} positions
    */
-  constructor(extensionUri, uri, panel) {
+  constructor(extensionUri, uri, panel, positions) {
     this.uri = uri;
     this.panel = panel;
+    this.positions = positions;
     /** @type {vscode.Disposable[]} */
     this.disposables = [];
     this.reloadTimer = undefined;
@@ -143,6 +185,11 @@ class PdfPreview {
       case 'openLink':
         await openLink(message.url);
         break;
+      case 'savePosition': {
+        const position = cleanPosition(message.position);
+        if (position && readConfig().rememberPosition) await this.positions.set(this.uri, position);
+        break;
+      }
     }
   }
 
@@ -150,7 +197,10 @@ class PdfPreview {
     try {
       const bytes = await vscode.workspace.fs.readFile(this.uri);
       // Copy into a fresh buffer: Node may hand back a view into a larger shared pool.
-      this.post({ type: 'load', data: new Uint8Array(bytes), reload: isReload });
+      const message = { type: 'load', data: new Uint8Array(bytes), reload: isReload };
+      // On first open, tell the viewer where this PDF was left last time.
+      if (!isReload && readConfig().rememberPosition) message.position = this.positions.get(this.uri);
+      this.post(message);
     } catch (err) {
       if (!isReload) this.post({ type: 'loadError', message: err?.message ?? String(err) });
     }

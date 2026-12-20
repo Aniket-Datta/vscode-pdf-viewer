@@ -182,6 +182,11 @@
           "type": "boolean",
           "default": true,
           "description": "Reload the PDF when the file changes on disk, keeping your place."
+        },
+        "pdfDarkViewer.rememberPosition": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reopen each PDF at the page, position and zoom where you left it."
         }
       }
     }
