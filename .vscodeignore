@@ -4,6 +4,7 @@ node_modules/**
 scripts/**
 test/**
 **/*.map
+images/*.svg
 .gitignore
 .gitattributes
 .editorconfig
