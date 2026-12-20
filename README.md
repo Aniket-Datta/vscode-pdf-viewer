@@ -44,7 +44,7 @@ The Command Palette has the same actions under **PDF Viewer:**.
 
 ```bash
 npm install          # also copies pdf.js into media/pdfjs
-npx @vscode/vsce package --allow-missing-repository
+npx @vscode/vsce package
 code --install-extension pdf-dark-viewer-0.1.0.vsix
 ```
 
