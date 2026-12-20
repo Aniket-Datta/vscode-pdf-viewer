@@ -2,6 +2,12 @@
 
 Open PDF files in VS Code and read them in dark mode.
 
+![Dark mode with the outline sidebar open](docs/images/dark.png)
+
+| Light | Sepia |
+| --- | --- |
+| ![The same page in light mode](docs/images/light.png) | ![The same page in sepia mode](docs/images/sepia.png) |
+
 ## Features
 
 - **Dark mode.** Pages are inverted and their hues rotated back, so dark text turns light and colored figures keep their colors. By default the viewer follows your VS Code theme: dark pages with a dark theme, normal pages with a light theme.
